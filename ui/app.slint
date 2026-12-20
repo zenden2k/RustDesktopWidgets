@@ -1,0 +1,428 @@
+import { ScrollView, SpinBox, LineEdit, ComboBox, Palette as StandardPalette } from "std-widgets.slint";
+
+export struct Palette { background: color, panel: color, card: color, border: color, text: color, muted: color, accent: color, secondary: color, track: color }
+export struct MetricRow { label: string, value: string, detail: string, fraction: float }
+export struct WidgetListItem { name: string, detail: string, enabled: bool }
+export struct LogRow { time: string, widget: string, level: string, message: string }
+
+
+component Caption inherits Text {
+    in property <Palette> p;
+    color: p.muted;
+    font-size: 13px;
+    vertical-alignment: center;
+}
+component Label inherits Text {
+    in property <Palette> p;
+    color: p.text;
+    font-size: 14px;
+    vertical-alignment: center;
+}
+component Action inherits Rectangle {
+    in property <Palette> p;
+    in property <string> label;
+    in property <bool> selected: false;
+    callback clicked;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    min-height: 34px;
+    min-width: 70px;
+    border-radius: 7px;
+    border-width: 1px;
+    border-color: selected ? p.accent : p.border;
+    background: selected ? p.accent.with-alpha(0.17) : (area.has-hover ? p.track : p.card);
+    Text { text: root.label; color: selected ? p.accent : p.text; font-size: 13px; font-weight: selected ? 600 : 400; vertical-alignment: center; horizontal-alignment: center; }
+    area := TouchArea { clicked => { root.clicked(); } mouse-cursor: pointer; }
+}
+component ThemeSelector inherits VerticalLayout {
+    in property <Palette> p;
+    in property <bool> ru;
+    in property <string> title;
+    in property <int> selection;
+    in property <bool> active;
+    callback choose(int);
+    spacing: 6px;
+    HorizontalLayout {
+        height: 20px;
+        Label { p: root.p; text: root.title; font-weight: 600; horizontal-stretch: 1; }
+        if active : Text { text: ru ? "Активна" : "Active"; color: p.accent; font-size: 13px; vertical-alignment: center; }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        for name[i] in (ru ? ["Тёмная", "Светлая", "Океан", "Лаванда"] : ["Dark", "Light", "Ocean", "Lavender"]): Rectangle {
+            height: 45px;
+            border-radius: 7px;
+            border-width: 1px;
+            border-color: selection == i ? p.accent : p.border;
+            background: selection == i ? p.accent.with-alpha(0.14) : (tile-hit.has-hover ? p.track : p.card);
+            accessible-role: button;
+            accessible-label: root.title + ": " + name;
+            accessible-action-default => { root.choose(i); }
+            HorizontalLayout {
+                padding: 7px; spacing: 7px;
+                Rectangle {
+                    width: 30px; height: 25px; border-radius: 5px;
+                    border-width: 1px; border-color: p.border;
+                    background: i == 0 ? #20242c : i == 1 ? #e9eef5 : i == 2 ? #102d3a : #332b46;
+                    Rectangle { x: 5px; y: 6px; width: 20px; height: 5px; border-radius: 2px; background: i == 0 ? #8ab8ff : i == 1 ? #236cca : i == 2 ? #57d6d1 : #c2a9fa; }
+                    Rectangle { x: 5px; y: 16px; width: 13px; height: 3px; border-radius: 1.5px; background: #8993a5; }
+                }
+                Text { text: name; font-size: 13px; color: selection == i ? p.accent : p.text; font-weight: selection == i ? 600 : 400; vertical-alignment: center; overflow: elide; }
+            }
+            tile-hit := TouchArea { clicked => { root.choose(i); } mouse-cursor: pointer; }
+        }
+    }
+}
+component AddWidgetMenu inherits Rectangle {
+    in property <Palette> p;
+    in property <bool> ru;
+    callback add(int);
+    width: 190px;
+    height: 36px;
+    context-menu := ContextMenuArea {
+        width: parent.width;
+        height: parent.height;
+        Action {
+            width: parent.width;
+            height: parent.height;
+            p: root.p;
+            label: ru ? "Добавить виджет  ▾" : "Add widget  ▾";
+            clicked => { context-menu.show({ x: 0px, y: root.height }); }
+        }
+        Menu {
+            MenuItem { title: ru ? "Состояние системы" : "System status"; activated => { root.add(0); } }
+            MenuItem { title: ru ? "График нагрузки" : "System load"; activated => { root.add(1); } }
+            MenuItem { title: "Keenetic"; activated => { root.add(2); } }
+        }
+    }
+}
+component Switch inherits Rectangle {
+    in property <Palette> p;
+    in property <bool> checked;
+    callback changed(bool);
+    width: 42px; height: 24px;
+    border-radius: 12px; background: checked ? p.accent : p.track;
+    border-width: 1px; border-color: checked ? p.accent : p.border;
+    Rectangle { width: 16px; height: 16px; border-radius: 8px; x: checked ? 23px : 3px; y: 4px; background: checked ? #ffffff : p.muted; animate x { duration: 120ms; } }
+    TouchArea { clicked => { root.changed(!root.checked); } mouse-cursor: pointer; }
+}
+component SectionTitle inherits Text { in property <Palette> p; color: p.text; font-size: 16px; font-weight: 600; }
+component Rule inherits Rectangle { in property <Palette> p; height: 1px; background: p.border; }
+component ToggleRow inherits HorizontalLayout {
+    in property <Palette> p; in property <string> label; in property <bool> checked;
+    callback changed(bool);
+    height: 36px;
+    Label { p: root.p; text: root.label; horizontal-stretch: 1; }
+    Switch { p: root.p; checked: root.checked; changed(v) => { root.changed(v); } }
+}
+component SpinRow inherits HorizontalLayout {
+    in property <Palette> p; in property <string> label; in property <int> value; in property <int> minimum; in property <int> maximum;
+    callback changed(int);
+    height: 36px;
+    Label { p: root.p; text: root.label; horizontal-stretch: 1; }
+    SpinBox { width: 108px; value: root.value; minimum: root.minimum; maximum: root.maximum; edited(v) => { root.changed(v); } }
+}
+
+export component SettingsWindow inherits Window {
+    in property <string> ui-font: "Segoe UI Variable Text";
+    in property <image> app-icon;
+    icon: app-icon;
+    in property <Palette> p;
+    in property <bool> ru: true;
+    in property <int> theme;
+    in property <int> light-theme: 1;
+    in property <int> dark-theme: 0;
+    in property <bool> system-dark;
+    in property <bool> autostart;
+    in property <[WidgetListItem]> widgets;
+    in property <int> selected: -1;
+    in property <int> kind: -1;
+    in property <bool> enabled;
+    in property <int> anchor;
+    in property <int> offset-x;
+    in property <int> offset-y;
+    in property <int> transparency;
+    in property <bool> show-cpu;
+    in property <bool> show-gpu;
+    in property <bool> show-disks;
+    in property <int> refresh;
+    in property <int> graph-metric;
+    in property <int> history;
+    in property <int> scale;
+    in-out property <string> widget-name;
+    in-out property <string> router-url;
+    in-out property <string> router-login;
+    in-out property <string> router-password;
+    in-out property <string> router-interface;
+    in property <string> status;
+    private property <int> tab: 0;
+    callback select(int);
+    callback add(int);
+    callback remove();
+    callback toggle-widget(int, bool);
+    callback change-int(string, int);
+    callback change-bool(string, bool);
+    callback router-apply(string, string, string, string);
+    callback rename-widget(string);
+    callback show-log(int);
+    init => { StandardPalette.color-scheme = theme == 1 ? ColorScheme.light : ColorScheme.dark; }
+    changed theme => { StandardPalette.color-scheme = theme == 1 ? ColorScheme.light : ColorScheme.dark; }
+    title: ru ? "Desktop Widgets — Настройки" : "Desktop Widgets — Settings";
+    preferred-width: 920px; preferred-height: 700px; min-width: 860px; min-height: 620px;
+    background: p.background; default-font-family: ui-font; default-font-size: 14px;
+
+    HorizontalLayout {
+        Rectangle {
+            width: 210px; background: p.panel;
+            VerticalLayout {
+                padding: 18px; spacing: 10px;
+                HorizontalLayout {
+                    height: 49px; spacing: 11px;
+                    Rectangle { width: 36px; height: 36px; border-radius: 10px; background: p.accent; Rectangle { x: 8px; y: 17px; width: 5px; height: 11px; border-radius: 2px; background: #ffffff; } Rectangle { x: 16px; y: 12px; width: 5px; height: 16px; border-radius: 2px; background: #ffffff; } Rectangle { x: 24px; y: 7px; width: 5px; height: 21px; border-radius: 2px; background: #ffffff; } }
+                    VerticalLayout { alignment: center; Text { text: "Desktop"; color: p.text; font-size: 19px; font-weight: 700; } Text { text: "Widgets"; color: p.muted; font-size: 13px; } }
+                }
+                Rectangle { height: 20px; }
+                Action { p: root.p; label: ru ? "Основные" : "General"; selected: tab == 0; clicked => { tab = 0; } }
+                Action { p: root.p; label: ru ? "Виджеты" : "Widgets"; selected: tab == 1; clicked => { tab = 1; } }
+                Action { p: root.p; label: ru ? "Журнал событий" : "Event log"; clicked => { root.show-log(-1); } }
+                Rectangle { vertical-stretch: 1; }
+                Caption { p: root.p; text: "Windows 10 / 11"; }
+                Caption { p: root.p; text: "Desktop Widgets  0.1"; }
+            }
+        }
+        VerticalLayout {
+            padding: 24px; spacing: 16px;
+            Text { text: tab == 0 ? (ru ? "Основные параметры" : "General settings") : (ru ? "Виджеты рабочего стола" : "Desktop widgets"); color: p.text; font-size: 26px; font-weight: 600; }
+            if tab == 0 : VerticalLayout {
+                spacing: 14px;
+                Rectangle { border-radius: 12px; background: p.panel; border-color: p.border; border-width: 1px; height: 92px;
+                    VerticalLayout { padding: 15px; spacing: 5px;
+                        ToggleRow { p: root.p; label: ru ? "Запускать вместе с системой" : "Start with Windows"; checked: autostart; changed(v) => { root.change-bool("autostart", v); } }
+                        Caption { p: root.p; text: ru ? "Виджеты появятся после входа в Windows." : "Widgets appear after signing in to Windows."; }
+                    }
+                }
+                Rectangle { border-radius: 12px; background: p.panel; border-color: p.border; border-width: 1px; height: 105px;
+                    VerticalLayout { padding: 15px; spacing: 9px;
+                        SectionTitle { p: root.p; text: ru ? "Язык интерфейса" : "Display language"; }
+                        HorizontalLayout { spacing: 8px; Action { p: root.p; label: "English"; selected: !ru; clicked => { root.change-int("language", 0); } } Action { p: root.p; label: "Русский"; selected: ru; clicked => { root.change-int("language", 1); } } Rectangle { horizontal-stretch: 1; } }
+                    }
+                }
+                Rectangle { border-radius: 12px; background: p.panel; border-color: p.border; border-width: 1px; height: 254px;
+                    VerticalLayout { padding: 15px; spacing: 8px;
+                        SectionTitle { p: root.p; text: ru ? "Цветовые схемы" : "Color schemes"; }
+                        Caption { p: root.p; text: ru ? "Оформление переключается вместе с темой Windows." : "Appearance follows the Windows color mode."; }
+                        ThemeSelector {
+                            p: root.p; ru: root.ru;
+                            title: ru ? "Светлая тема Windows" : "Light Windows theme";
+                            selection: light-theme; active: !system-dark;
+                            choose(i) => { root.change-int("theme-light", i); }
+                        }
+                        Rule { p: root.p; }
+                        ThemeSelector {
+                            p: root.p; ru: root.ru;
+                            title: ru ? "Тёмная тема Windows" : "Dark Windows theme";
+                            selection: dark-theme; active: system-dark;
+                            choose(i) => { root.change-int("theme-dark", i); }
+                        }
+                    }
+                }
+                Rectangle { vertical-stretch: 1; }
+            }
+            if tab == 1 : VerticalLayout {
+                spacing: 9px;
+                HorizontalLayout { spacing: 7px; height: 36px;
+                    AddWidgetMenu { p: root.p; ru: root.ru; add(i) => { root.add(i); } }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                HorizontalLayout { spacing: 12px;
+                    Rectangle { width: 246px; border-radius: 10px; border-width: 1px; border-color: p.border; background: p.panel;
+                        ScrollView { content-width: self.width; content-height: list.preferred-height + 14px;
+                            list := VerticalLayout { padding: 7px; spacing: 5px;
+                                for item[i] in widgets: Rectangle {
+                                    height: 82px;
+                                    border-radius: 7px;
+                                    border-width: 1px;
+                                    border-color: selected == i ? p.accent : p.border;
+                                    background: selected == i ? p.accent.with-alpha(0.11) : (row-hit.has-hover ? p.track : p.card);
+                                    row-hit := TouchArea { clicked => { root.select(i); } mouse-cursor: pointer; }
+                                    VerticalLayout {
+                                        padding-left: 8px; padding-right: 8px; padding-top: 8px; padding-bottom: 12px; spacing: 5px;
+                                        HorizontalLayout { spacing: 5px; height: 25px;
+                                            Label { p: root.p; text: item.name; overflow: elide; horizontal-stretch: 1; }
+                                            Switch { p: root.p; checked: item.enabled; changed(v) => { root.toggle-widget(i, v); } }
+                                        }
+                                        HorizontalLayout { spacing: 6px; height: 28px;
+                                            Caption { p: root.p; text: item.detail; overflow: elide; horizontal-stretch: 1; }
+                                            Action { p: root.p; label: ru ? "Лог" : "Log"; min-width: 56px; min-height: 28px; clicked => { root.show-log(i); } }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Rectangle { border-radius: 10px; background: p.panel; border-color: p.border; border-width: 1px; horizontal-stretch: 1;
+                        if selected < 0 : Text { text: ru ? "Выберите виджет" : "Select a widget"; color: p.muted; horizontal-alignment: center; vertical-alignment: center; }
+                        if selected >= 0 : ScrollView { content-width: self.width; content-height: form.preferred-height + 20px;
+                            form := VerticalLayout { padding: 13px; spacing: 6px;
+                                HorizontalLayout { height: 35px; SectionTitle { p: root.p; text: ru ? "Параметры" : "Parameters"; horizontal-stretch: 1; } Action { p: root.p; label: ru ? "Удалить" : "Remove"; clicked => { root.remove(); } } }
+                                Caption { p: root.p; text: ru ? "Название" : "Name"; }
+                                LineEdit { text <=> widget-name; edited(value) => { root.rename-widget(value); } }
+                                ToggleRow { p: root.p; label: ru ? "Включён" : "Enabled"; checked: enabled; changed(v) => { root.change-bool("enabled", v); } }
+                                Rule { p: root.p; }
+                                Caption { p: root.p; text: ru ? "Положение на рабочем столе" : "Desktop position"; }
+                                HorizontalLayout { spacing: 4px; for option[i] in ["↗", "↖", "↘", "↙"]: Action { p: root.p; label: option; min-width: 40px; selected: anchor == i; clicked => { root.change-int("anchor", i); } } }
+                                SpinRow { p: root.p; label: ru ? "Отступ X" : "Offset X"; value: offset-x; minimum: 0; maximum: 16000; changed(v) => { root.change-int("x", v); } }
+                                SpinRow { p: root.p; label: ru ? "Отступ Y" : "Offset Y"; value: offset-y; minimum: 0; maximum: 16000; changed(v) => { root.change-int("y", v); } }
+                                SpinRow { p: root.p; label: ru ? "Прозрачность, %" : "Transparency, %"; value: transparency; minimum: 0; maximum: 100; changed(v) => { root.change-int("transparency", v); } }
+                                Rule { p: root.p; }
+                                if kind == 0 : VerticalLayout { spacing: 4px;
+                                    SectionTitle { p: root.p; text: ru ? "Показатели" : "Metrics"; }
+                                    ToggleRow { p: root.p; label: "CPU"; checked: show-cpu; changed(v) => { root.change-bool("cpu", v); } }
+                                    ToggleRow { p: root.p; label: "GPU"; checked: show-gpu; changed(v) => { root.change-bool("gpu", v); } }
+                                    ToggleRow { p: root.p; label: ru ? "Диски" : "Disks"; checked: show-disks; changed(v) => { root.change-bool("disks", v); } }
+                                    SpinRow { p: root.p; label: ru ? "Обновление, сек" : "Refresh, sec"; value: refresh; minimum: 1; maximum: 10; changed(v) => { root.change-int("refresh", v); } }
+                                }
+                                if kind == 1 : VerticalLayout { spacing: 7px;
+                                    SectionTitle { p: root.p; text: ru ? "Показатель графика" : "Graph metric"; }
+                                    HorizontalLayout { spacing: 4px; for item[i] in ["CPU", "GPU", "CPU+GPU", "Disk"]: Action { p: root.p; label: item; min-width: 45px; selected: graph-metric == i; clicked => { root.change-int("metric", i); } } }
+                                    SpinRow { p: root.p; label: ru ? "История, сек" : "History, sec"; value: history; minimum: 15; maximum: 120; changed(v) => { root.change-int("history", v); } }
+                                }
+                                if kind == 2 : VerticalLayout { spacing: 5px;
+                                    SectionTitle { p: root.p; text: "Keenetic"; }
+                                    Caption { p: root.p; text: ru ? "Адрес роутера" : "Router URL"; }
+                                    LineEdit { text <=> router-url; }
+                                    Caption { p: root.p; text: ru ? "Имя пользователя" : "Username"; }
+                                    LineEdit { text <=> router-login; }
+                                    Caption { p: root.p; text: ru ? "Пароль" : "Password"; }
+                                    LineEdit { text <=> router-password; input-type: password; }
+                                    Caption { p: root.p; text: ru ? "Интерфейс" : "Interface"; }
+                                    LineEdit { text <=> router-interface; }
+                                    Action { p: root.p; label: ru ? "Применить подключение" : "Apply connection"; clicked => { root.router-apply(router-url, router-login, router-password, router-interface); } }
+                                    SpinRow { p: root.p; label: ru ? "История, сек" : "History, sec"; value: history; minimum: 15; maximum: 120; changed(v) => { root.change-int("history", v); } }
+                                    SpinRow { p: root.p; label: ru ? "Шкала Мбит/с (0 = авто)" : "Scale Mbps (0 = auto)"; value: scale; minimum: 0; maximum: 100000; changed(v) => { root.change-int("scale", v); } }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Caption { p: root.p; text: root.status != "" ? root.status : (ru ? "Изменения применяются сразу." : "Changes take effect immediately."); wrap: word-wrap; }
+        }
+    }
+}
+
+export component WidgetWindow inherits Window {
+    in property <string> ui-font: "Segoe UI Variable Text";
+    in property <Palette> p;
+    in property <bool> ru;
+    in property <int> kind;
+    in property <string> heading;
+    in property <string> subheading;
+    in property <[MetricRow]> metrics;
+    in property <string> primary-label;
+    in property <string> primary-value;
+    in property <string> secondary-label;
+    in property <string> secondary-value;
+    in property <string> primary-path;
+    in property <string> secondary-path;
+    in property <[string]> scale-labels;
+    in property <string> time-label;
+    in property <string> unit-label;
+    in property <string> condition;
+    in property <int> card-height: 250;
+    title: ""; no-frame: true; width: 348px; height: (card-height + 28) * 1px; background: transparent; default-font-family: ui-font;
+    Rectangle {
+        // Align both rounded rectangles to the physical pixel grid at any DPI.
+        x: round(14px / 1phx) * 1phx; y: self.x; width: parent.width - 2 * self.x; height: parent.height - 2 * self.y;
+        border-radius: 17px;
+        background: @linear-gradient(135deg, p.accent.with-alpha(0.55) 0%, p.border.with-alpha(0.55) 50%, p.accent.with-alpha(0.55) 100%);
+        drop-shadow-color: #00000055; drop-shadow-blur: 10px; drop-shadow-offset-y: 0px;
+        Rectangle {
+            x: 1phx; y: 1phx; width: parent.width - 2phx; height: parent.height - 2phx;
+            border-radius: 17px - 1phx; background: @linear-gradient(155deg, p.panel.brighter(0.045), p.panel 65%, p.panel.darker(0.025)); clip: true;
+        VerticalLayout { padding: 15px; spacing: 8px;
+            HorizontalLayout { spacing: 9px; height: 36px;
+                Rectangle { width: 32px; height: 32px; border-radius: 9px; background: p.accent.with-alpha(0.17); Rectangle { x: 7px; y: 17px; width: 4px; height: 9px; border-radius: 2px; background: p.accent; } Rectangle { x: 14px; y: 11px; width: 4px; height: 15px; border-radius: 2px; background: p.accent; } Rectangle { x: 21px; y: 6px; width: 4px; height: 20px; border-radius: 2px; background: p.accent; } }
+                VerticalLayout { alignment: center; Text { text: heading; font-size: 17px; font-weight: 600; color: p.text; overflow: elide; } Caption { p: root.p; text: subheading; overflow: elide; } }
+            }
+            if kind == 0 : VerticalLayout { spacing: 6px;
+                for row in metrics: VerticalLayout { spacing: 4px; height: 45px;
+                    HorizontalLayout { height: 20px; spacing: 5px; Label { p: root.p; text: row.label; } Rectangle { horizontal-stretch: 1; } Caption { p: root.p; text: row.detail; } Text { text: row.value; font-size: 14px; font-weight: 600; color: p.text; vertical-alignment: center; } }
+                    Rectangle { height: 6px; border-radius: 3px; background: p.track; Rectangle { x: 0px; y: 0px; width: parent.width * max(0, min(1, row.fraction)); height: parent.height; border-radius: 3px; background: row.fraction > 0.9 ? #e57875 : p.accent; animate width { duration: 220ms; } } }
+                }
+                if metrics.length == 0 : Caption { p: root.p; text: condition; wrap: word-wrap; }
+            }
+            if kind != 0 : VerticalLayout { spacing: 8px;
+                HorizontalLayout { spacing: 14px;
+                    VerticalLayout { spacing: 2px; Text { text: primary-label; color: p.accent; font-size: 12px; } Text { text: primary-value; color: p.text; font-size: 22px; font-weight: 600; } }
+                    if secondary-label != "" : VerticalLayout { spacing: 2px; Text { text: secondary-label; color: p.secondary; font-size: 12px; } Text { text: secondary-value; color: p.text; font-size: 22px; font-weight: 600; } }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                HorizontalLayout { height: 112px; spacing: 5px;
+                    Rectangle { horizontal-stretch: 1; border-radius: 9px; background: p.card; clip: true;
+                        for n in 5: Rectangle { x: 0; y: n * (parent.height - 2px) / 4; width: parent.width; height: 1px; background: p.border; }
+                        for n in 7: Rectangle { x: n * (parent.width - 1px) / 6; y: 0; width: 1px; height: parent.height; background: p.border; }
+                        Path { width: parent.width; height: parent.height; commands: primary-path; viewbox-width: 280; viewbox-height: 100; fit: fill; stroke: p.accent; stroke-width: 2px; stroke-line-cap: round; stroke-line-join: round; fill: transparent; anti-alias: true; }
+                        Path { width: parent.width; height: parent.height; commands: secondary-path; viewbox-width: 280; viewbox-height: 100; fit: fill; stroke: p.secondary; stroke-width: 2px; stroke-line-cap: round; stroke-line-join: round; fill: transparent; anti-alias: true; }
+                    }
+                    Rectangle { width: 43px; for label[i] in scale-labels : Text { y: i * (parent.height - 13px) / 4; width: parent.width; height: 13px; horizontal-alignment: right; text: label; color: p.muted; font-size: 11px; } }
+                }
+                HorizontalLayout { height: 15px; Caption { p: root.p; text: time-label; } Rectangle { horizontal-stretch: 1; } Caption { p: root.p; text: unit-label; } }
+                Caption { p: root.p; text: condition; overflow: elide; }
+                if kind == 2 : Rectangle { height: 8px; }
+            }
+        }
+        }
+    }
+}
+
+export component LogWindow inherits Window {
+    in property <string> ui-font: "Segoe UI Variable Text";
+    in property <image> app-icon;
+    icon: app-icon;
+    in property <Palette> p;
+    in property <bool> ru;
+    in property <[string]> filters;
+    in property <int> selected;
+    in property <[LogRow]> entries;
+    callback filter(int);
+    callback clear();
+    in property <int> theme;
+    init => { StandardPalette.color-scheme = theme == 1 ? ColorScheme.light : ColorScheme.dark; }
+    changed theme => { StandardPalette.color-scheme = theme == 1 ? ColorScheme.light : ColorScheme.dark; }
+    title: ru ? "Desktop Widgets — Журнал" : "Desktop Widgets — Log";
+    preferred-width: 800px; preferred-height: 560px; min-width: 650px; min-height: 400px; background: p.background; default-font-family: ui-font;
+    VerticalLayout { padding: 18px; spacing: 12px;
+        HorizontalLayout { SectionTitle { p: root.p; text: ru ? "Журнал событий" : "Event log"; horizontal-stretch: 1; } Action { p: root.p; label: ru ? "Очистить" : "Clear"; clicked => { root.clear(); } } }
+        HorizontalLayout { spacing: 8px; height: 34px; Caption { p: root.p; text: ru ? "Виджет" : "Widget"; } ComboBox { horizontal-stretch: 1; model: root.filters; current-index: root.selected; selected(_) => { root.filter(self.current-index); } } }
+        Rectangle { border-radius: 8px; background: p.panel; border-color: p.border; border-width: 1px;
+            ScrollView { content-width: self.width; content-height: log-list.preferred-height + 16px;
+                log-list := VerticalLayout { padding: 8px; spacing: 3px;
+                    for entry in entries: Rectangle { height: 62px; background: p.card; border-radius: 6px;
+                        VerticalLayout { padding: 8px; spacing: 3px;
+                            HorizontalLayout { height: 18px; spacing: 9px; Caption { p: root.p; text: entry.time; } Text { text: entry.level; color: entry.level == "ERROR" ? #ef7770 : p.accent; font-size: 12px; } Text { text: entry.widget; color: p.text; font-size: 13px; horizontal-stretch: 1; } }
+                            Label { p: root.p; text: entry.message; wrap: word-wrap; }
+                        }
+                    }
+                }
+            }
+        }
+        Caption { p: root.p; text: ru ? "Последние 2000 событий" : "Last 2,000 events"; }
+    }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

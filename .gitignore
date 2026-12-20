@@ -1,0 +1,29 @@
+# Rust build output
+/target/
+
+# IDE and local workspace settings
+/.vs/
+/.idea/
+/.vscode/
+*.suo
+*.user
+*.userosscache
+
+# Windows build and diagnostic artifacts outside target
+*.pdb
+*.ilk
+*.exe
+*.dmp
+
+# Local application data and exported diagnostic files
+/settings.json
+/settings.tmp
+/events.jsonl
+/events.tmp
+
+# Editor and OS temporary files
+*.swp
+*.swo
+*~
+Thumbs.db
+Desktop.ini
