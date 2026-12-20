@@ -1,6 +1,6 @@
 [package]
-name = "desktop-widgets"
-version = "0.1.0"
+name = "rust-desktop-widgets"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.95"
 description = "Desktop system monitoring widgets for Windows"
@@ -24,6 +24,7 @@ windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Secur
 i-slint-backend-testing = { version = "=1.19.1", features = ["renderer-software"] }
 
 [build-dependencies]
+embed-resource = "3.0"
 rspolib = "0.1.2"
 slint-build = "=1.19.1"
 

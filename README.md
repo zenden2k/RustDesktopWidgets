@@ -1,4 +1,4 @@
-# Desktop Widgets
+# Rust Desktop Widgets
 
 [![Windows build](https://github.com/zenden2k/RustDesktopWidgets/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/zenden2k/RustDesktopWidgets/actions/workflows/build.yml)
 [![Latest release](https://img.shields.io/github/v/release/zenden2k/RustDesktopWidgets)](https://github.com/zenden2k/RustDesktopWidgets/releases/latest)
@@ -20,7 +20,7 @@ Widgets stay behind regular application windows and do not appear in the taskbar
 
 ## Build and run
 
-Download `desktop-widgets.exe` from the [latest release](https://github.com/zenden2k/RustDesktopWidgets/releases/latest), or build it from source using the instructions below.
+Download `rust-desktop-widgets.exe` from the [latest release](https://github.com/zenden2k/RustDesktopWidgets/releases/latest), or build it from source using the instructions below.
 
 ### Requirements
 
@@ -32,7 +32,7 @@ From the repository directory, run the following commands in PowerShell.
 
 ```powershell
 cargo build --release --locked
-.\target\release\desktop-widgets.exe
+.\target\release\rust-desktop-widgets.exe
 ```
 
 Windows MSVC builds link the Visual C++ runtime statically. Installing the Visual C++ Redistributable is unnecessary to run the application.
@@ -47,7 +47,7 @@ cargo test --locked
 ### Translations
 
 The English source strings and the Russian gettext catalog at
-`translations/ru/LC_MESSAGES/desktop-widgets.po` are bundled into the executable at build time.
+`translations/ru/LC_MESSAGES/rust-desktop-widgets.po` are bundled into the executable at build time.
 Use Slint's `@tr("English text")` for UI strings and `Language::text("English text")`
 for localized text generated in Rust. Both use the same context-free PO catalog.
 Rebuild the application after editing the translations.
@@ -91,8 +91,8 @@ Use **Log** next to a widget to open its filtered event log, or open the general
 
 | File | Purpose |
 | --- | --- |
-| `%APPDATA%\DesktopWidgets\settings.json` | Application settings, color schemes, widget instances and their positions |
-| `%APPDATA%\DesktopWidgets\events.jsonl` | Diagnostic event log in JSON Lines format |
+| `%APPDATA%\RustDesktopWidgets\settings.json` | Application settings, color schemes, widget instances and their positions |
+| `%APPDATA%\RustDesktopWidgets\events.jsonl` | Diagnostic event log in JSON Lines format |
 
 Keenetic passwords are encrypted with Windows Data Protection API (DPAPI) for the current Windows user. GPU utilization requires a driver exposing the appropriate Windows performance counters. An unavailable metric is displayed as `—`.
 

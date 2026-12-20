@@ -373,7 +373,7 @@ impl ConfigStore {
         let app_data = std::env::var_os("APPDATA").context("APPDATA is not defined")?;
         Ok(Self {
             path: PathBuf::from(app_data)
-                .join("DesktopWidgets")
+                .join("RustDesktopWidgets")
                 .join("settings.json"),
         })
     }
@@ -431,7 +431,7 @@ mod tests {
     #[test]
     fn settings_file_is_created_on_first_launch_and_reused_on_next() {
         let folder = std::env::temp_dir().join(format!(
-            "desktop-widgets-startup-test-{}",
+            "rust-desktop-widgets-startup-test-{}",
             std::process::id()
         ));
         let store = ConfigStore {

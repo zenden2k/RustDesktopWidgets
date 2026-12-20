@@ -228,7 +228,7 @@ export component SettingsWindow inherits Window {
                 Action { p: root.p; label: @tr("Event log"); clicked => { root.show-log(-1); } }
                 Rectangle { vertical-stretch: 1; }
                 Caption { p: root.p; text: "Windows 10 / 11"; }
-                Caption { p: root.p; text: "Desktop Widgets  0.1"; }
+                Caption { p: root.p; text: "Desktop Widgets  0.1.1"; }
             }
         }
         VerticalLayout {
@@ -466,7 +466,7 @@ export component LogWindow inherits Window {
     in property <int> theme;
     init => { StandardPalette.color-scheme = theme == 1 ? ColorScheme.light : ColorScheme.dark; }
     changed theme => { StandardPalette.color-scheme = theme == 1 ? ColorScheme.light : ColorScheme.dark; }
-    title: @tr("Desktop Widgets — Log");
+    title: @tr("Rust Desktop Widgets — Log");
     preferred-width: 800px; preferred-height: 560px; min-width: 650px; min-height: 400px; background: p.background; default-font-family: ui-font;
     VerticalLayout { padding: 18px; spacing: 12px;
         HorizontalLayout {

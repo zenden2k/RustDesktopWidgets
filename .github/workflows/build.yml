@@ -29,8 +29,8 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: desktop-widgets-windows-x64
-          path: target/release/desktop-widgets.exe
+          name: rust-desktop-widgets-windows-x64
+          path: target/release/rust-desktop-widgets.exe
           if-no-files-found: error
 
   publish:
@@ -42,11 +42,11 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: desktop-widgets-windows-x64
+          name: rust-desktop-widgets-windows-x64
 
       - name: Upload executable to release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$env:RELEASE_TAG" desktop-widgets.exe --clobber
+        run: gh release upload "$env:RELEASE_TAG" rust-desktop-widgets.exe --clobber

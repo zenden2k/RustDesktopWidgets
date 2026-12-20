@@ -24,7 +24,7 @@ impl Tray {
         let quit = MenuItem::new("Quit", true, None);
         menu.append_items(&[&settings, &log, &PredefinedMenuItem::separator(), &quit])?;
         let icon = TrayIconBuilder::new()
-            .with_tooltip("Desktop Widgets")
+            .with_tooltip(crate::APP_NAME)
             .with_icon(make_icon()?)
             .with_menu(Box::new(menu))
             .with_menu_on_left_click(true)

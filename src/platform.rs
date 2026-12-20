@@ -12,7 +12,7 @@ use winreg::{
 pub struct InstanceGuard(HANDLE);
 impl InstanceGuard {
     pub fn acquire() -> Result<Option<Self>> {
-        let name = wide("Local\\DesktopWidgets-4ff14dc2");
+        let name = wide("Local\\RustDesktopWidgets-4ff14dc2");
         unsafe {
             let handle = CreateMutexW(ptr::null(), 0, name.as_ptr());
             if handle.is_null() {
@@ -46,11 +46,11 @@ pub fn set_autostart(enabled: bool) -> Result<()> {
     if enabled {
         let exe = std::env::current_exe()?;
         key.set_value(
-            "DesktopWidgets",
+            crate::APP_NAME,
             &format!("\"{}\" --background", exe.display()),
         )?;
     } else {
-        match key.delete_value("DesktopWidgets") {
+        match key.delete_value(crate::APP_NAME) {
             Ok(()) => {}
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
             Err(e) => return Err(e.into()),
@@ -79,7 +79,7 @@ pub fn system_theme() -> Option<crate::config::SystemTheme> {
 pub fn autostart_enabled() -> bool {
     RegKey::predef(HKEY_CURRENT_USER)
         .open_subkey(r"Software\Microsoft\Windows\CurrentVersion\Run")
-        .and_then(|key| key.get_value::<String, _>("DesktopWidgets"))
+        .and_then(|key| key.get_value::<String, _>(crate::APP_NAME))
         .is_ok()
 }
 
@@ -154,7 +154,7 @@ pub(crate) fn hwnd(window: &slint::Window) -> Result<HWND> {
 }
 
 pub fn show_error(message: &str) {
-    let title = wide("Desktop Widgets");
+    let title = wide(crate::APP_NAME);
     let message = wide(message);
     unsafe {
         MessageBoxW(

@@ -15,6 +15,8 @@ mod widgets;
 
 slint::include_modules!();
 
+const APP_NAME: &str = "Rust Desktop Widgets";
+
 fn main() {
     if let Err(error) = run() {
         platform::show_error(&format!("{error:#}"));
