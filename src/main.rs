@@ -121,6 +121,69 @@ mod ui_tests {
         }
         assert_eq!(changes.borrow().len(), 2);
     }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn transparency_field_follows_selected_widget_after_editing() {
+        i_slint_backend_testing::init_no_event_loop();
+        let settings = SettingsWindow::new().unwrap();
+        settings.set_ru(false);
+        settings.set_p(theme::palette(config::Theme::Light));
+        settings.set_selected(0);
+        settings.set_kind(0);
+        settings.set_transparency(20);
+        settings.window().set_size(LogicalSize::new(920.0, 700.0));
+        settings.show().unwrap();
+        ElementHandle::find_by_element_type_name(&settings, "Action")
+            .find(|element| {
+                element
+                    .accessible_label()
+                    .is_some_and(|label| label == "Widgets")
+            })
+            .unwrap()
+            .mock_single_click(PointerEventButton::Left);
+
+        let changes = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let events = changes.clone();
+        let weak = settings.as_weak();
+        settings.on_change_int(move |key, value| {
+            events.borrow_mut().push((key.to_string(), value));
+            if key == "transparency" {
+                weak.unwrap().set_transparency(value);
+            }
+        });
+        let field = || {
+            ElementHandle::find_by_element_type_name(&settings, "SpinBox")
+                .find(|element| element.accessible_value_maximum() == Some(100.0))
+                .unwrap()
+        };
+        let assert_value = |expected: &str| {
+            i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(1));
+            assert_eq!(field().accessible_value().unwrap().as_str(), expected);
+        };
+
+        assert_value("20");
+        field().set_accessible_value("35");
+        assert_value("35");
+
+        settings.set_selected(1);
+        settings.set_transparency(70);
+        assert_value("70");
+        field().set_accessible_value("80");
+        assert_value("80");
+
+        settings.set_selected(0);
+        settings.set_transparency(35);
+        assert_value("35");
+        assert_eq!(
+            *changes.borrow(),
+            vec![
+                ("transparency".to_owned(), 35),
+                ("transparency".to_owned(), 80)
+            ]
+        );
+    }
+
     #[test]
     fn widget_outline_is_one_physical_pixel_on_all_four_sides() -> Result<(), PlatformError> {
         set_platform(Box::new(TestingBackend::new(TestingBackendOptions {

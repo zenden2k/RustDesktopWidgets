@@ -117,11 +117,11 @@ component ToggleRow inherits HorizontalLayout {
     Switch { p: root.p; checked: root.checked; changed(v) => { root.changed(v); } }
 }
 component SpinRow inherits HorizontalLayout {
-    in property <Palette> p; in property <string> label; in property <int> value; in property <int> minimum; in property <int> maximum;
+    in property <Palette> p; in property <string> label; in-out property <int> value; in property <int> minimum; in property <int> maximum;
     callback changed(int);
     height: 36px;
     Label { p: root.p; text: root.label; horizontal-stretch: 1; }
-    SpinBox { width: 108px; value: root.value; minimum: root.minimum; maximum: root.maximum; edited(v) => { root.changed(v); } }
+    SpinBox { width: 108px; value <=> root.value; minimum: root.minimum; maximum: root.maximum; edited(v) => { root.changed(v); } }
 }
 
 export component SettingsWindow inherits Window {
@@ -140,16 +140,16 @@ export component SettingsWindow inherits Window {
     in property <int> kind: -1;
     in property <bool> enabled;
     in property <int> anchor;
-    in property <int> offset-x;
-    in property <int> offset-y;
-    in property <int> transparency;
+    in-out property <int> offset-x;
+    in-out property <int> offset-y;
+    in-out property <int> transparency;
     in property <bool> show-cpu;
     in property <bool> show-gpu;
     in property <bool> show-disks;
-    in property <int> refresh;
+    in-out property <int> refresh;
     in property <int> graph-metric;
-    in property <int> history;
-    in property <int> scale;
+    in-out property <int> history;
+    in-out property <int> scale;
     in-out property <string> widget-name;
     in-out property <string> router-url;
     in-out property <string> router-login;
@@ -272,21 +272,21 @@ export component SettingsWindow inherits Window {
                                 Rule { p: root.p; }
                                 Caption { p: root.p; text: ru ? "Положение на рабочем столе" : "Desktop position"; }
                                 HorizontalLayout { spacing: 4px; for option[i] in ["↗", "↖", "↘", "↙"]: Action { p: root.p; label: option; min-width: 40px; selected: anchor == i; clicked => { root.change-int("anchor", i); } } }
-                                SpinRow { p: root.p; label: ru ? "Отступ X" : "Offset X"; value: offset-x; minimum: 0; maximum: 16000; changed(v) => { root.change-int("x", v); } }
-                                SpinRow { p: root.p; label: ru ? "Отступ Y" : "Offset Y"; value: offset-y; minimum: 0; maximum: 16000; changed(v) => { root.change-int("y", v); } }
-                                SpinRow { p: root.p; label: ru ? "Прозрачность, %" : "Transparency, %"; value: transparency; minimum: 0; maximum: 100; changed(v) => { root.change-int("transparency", v); } }
+                                SpinRow { p: root.p; label: ru ? "Отступ X" : "Offset X"; value <=> offset-x; minimum: 0; maximum: 16000; changed(v) => { root.change-int("x", v); } }
+                                SpinRow { p: root.p; label: ru ? "Отступ Y" : "Offset Y"; value <=> offset-y; minimum: 0; maximum: 16000; changed(v) => { root.change-int("y", v); } }
+                                SpinRow { p: root.p; label: ru ? "Прозрачность, %" : "Transparency, %"; value <=> transparency; minimum: 0; maximum: 100; changed(v) => { root.change-int("transparency", v); } }
                                 Rule { p: root.p; }
                                 if kind == 0 : VerticalLayout { spacing: 4px;
                                     SectionTitle { p: root.p; text: ru ? "Показатели" : "Metrics"; }
                                     ToggleRow { p: root.p; label: "CPU"; checked: show-cpu; changed(v) => { root.change-bool("cpu", v); } }
                                     ToggleRow { p: root.p; label: "GPU"; checked: show-gpu; changed(v) => { root.change-bool("gpu", v); } }
                                     ToggleRow { p: root.p; label: ru ? "Диски" : "Disks"; checked: show-disks; changed(v) => { root.change-bool("disks", v); } }
-                                    SpinRow { p: root.p; label: ru ? "Обновление, сек" : "Refresh, sec"; value: refresh; minimum: 1; maximum: 10; changed(v) => { root.change-int("refresh", v); } }
+                                    SpinRow { p: root.p; label: ru ? "Обновление, сек" : "Refresh, sec"; value <=> refresh; minimum: 1; maximum: 10; changed(v) => { root.change-int("refresh", v); } }
                                 }
                                 if kind == 1 : VerticalLayout { spacing: 7px;
                                     SectionTitle { p: root.p; text: ru ? "Показатель графика" : "Graph metric"; }
                                     HorizontalLayout { spacing: 4px; for item[i] in ["CPU", "GPU", "CPU+GPU", "Disk"]: Action { p: root.p; label: item; min-width: 45px; selected: graph-metric == i; clicked => { root.change-int("metric", i); } } }
-                                    SpinRow { p: root.p; label: ru ? "История, сек" : "History, sec"; value: history; minimum: 15; maximum: 120; changed(v) => { root.change-int("history", v); } }
+                                    SpinRow { p: root.p; label: ru ? "История, сек" : "History, sec"; value <=> history; minimum: 15; maximum: 120; changed(v) => { root.change-int("history", v); } }
                                 }
                                 if kind == 2 : VerticalLayout { spacing: 5px;
                                     SectionTitle { p: root.p; text: "Keenetic"; }
@@ -299,8 +299,8 @@ export component SettingsWindow inherits Window {
                                     Caption { p: root.p; text: ru ? "Интерфейс" : "Interface"; }
                                     LineEdit { text <=> router-interface; }
                                     Action { p: root.p; label: ru ? "Применить подключение" : "Apply connection"; clicked => { root.router-apply(router-url, router-login, router-password, router-interface); } }
-                                    SpinRow { p: root.p; label: ru ? "История, сек" : "History, sec"; value: history; minimum: 15; maximum: 120; changed(v) => { root.change-int("history", v); } }
-                                    SpinRow { p: root.p; label: ru ? "Шкала Мбит/с (0 = авто)" : "Scale Mbps (0 = auto)"; value: scale; minimum: 0; maximum: 100000; changed(v) => { root.change-int("scale", v); } }
+                                    SpinRow { p: root.p; label: ru ? "История, сек" : "History, sec"; value <=> history; minimum: 15; maximum: 120; changed(v) => { root.change-int("history", v); } }
+                                    SpinRow { p: root.p; label: ru ? "Шкала Мбит/с (0 = авто)" : "Scale Mbps (0 = auto)"; value <=> scale; minimum: 0; maximum: 100000; changed(v) => { root.change-int("scale", v); } }
                                 }
                             }
                         }
@@ -336,7 +336,7 @@ export component WidgetWindow inherits Window {
         // Align both rounded rectangles to the physical pixel grid at any DPI.
         x: round(14px / 1phx) * 1phx; y: self.x; width: parent.width - 2 * self.x; height: parent.height - 2 * self.y;
         border-radius: 17px;
-        background: @linear-gradient(135deg, p.accent.with-alpha(0.55) 0%, p.border.with-alpha(0.55) 50%, p.accent.with-alpha(0.55) 100%);
+        background: @linear-gradient(135deg, p.accent.with-alpha(0.55) 0%, p.accent.darker(0.20).with-alpha(0.55) 50%, p.accent.with-alpha(0.55) 100%);
         drop-shadow-color: #00000055; drop-shadow-blur: 10px; drop-shadow-offset-y: 0px;
         Rectangle {
             x: 1phx; y: 1phx; width: parent.width - 2phx; height: parent.height - 2phx;
@@ -355,8 +355,8 @@ export component WidgetWindow inherits Window {
             }
             if kind != 0 : VerticalLayout { spacing: 8px;
                 HorizontalLayout { spacing: 14px;
-                    VerticalLayout { spacing: 2px; Text { text: primary-label; color: p.accent; font-size: 12px; } Text { text: primary-value; color: p.text; font-size: 22px; font-weight: 600; } }
-                    if secondary-label != "" : VerticalLayout { spacing: 2px; Text { text: secondary-label; color: p.secondary; font-size: 12px; } Text { text: secondary-value; color: p.text; font-size: 22px; font-weight: 600; } }
+                    VerticalLayout { spacing: 2px; Text { text: primary-label; color: p.accent; font-size: 12px; } Text { text: primary-value; color: p.text; font-size: kind == 2 ? 18px : 22px; font-weight: 600; } }
+                    if secondary-label != "" : VerticalLayout { spacing: 2px; Text { text: secondary-label; color: p.secondary; font-size: 12px; } Text { text: secondary-value; color: p.text; font-size: kind == 2 ? 18px : 22px; font-weight: 600; } }
                     Rectangle { horizontal-stretch: 1; }
                 }
                 HorizontalLayout { height: 112px; spacing: 5px;

@@ -1,5 +1,8 @@
 # Desktop Widgets
 
+[![Windows build](https://github.com/zenden2k/RustDesktopWidgets/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/zenden2k/RustDesktopWidgets/actions/workflows/build.yml)
+[![Latest release](https://img.shields.io/github/v/release/zenden2k/RustDesktopWidgets)](https://github.com/zenden2k/RustDesktopWidgets/releases/latest)
+
 Customizable desktop widgets for Windows 10 and Windows 11, built with Rust and [Slint](https://slint.dev/). Monitor your computer and Keenetic router directly from the desktop.
 
 Widgets stay behind regular application windows and do not appear in the taskbar. They can be moved without taking keyboard focus, and their positions are restored automatically when the application starts.
@@ -8,7 +11,7 @@ Widgets stay behind regular application windows and do not appear in the taskbar
 
 - Live CPU and GPU utilization and disk space usage.
 - System activity graphs with a percentage scale and configurable history.
-- Keenetic download and upload graphs with smoothed curves and automatic or fixed Mbps scales.
+- Keenetic download and upload graphs with smoothed curves, automatic or fixed scales and adaptive speed units.
 - Multiple instances of each widget type, with independent names, settings, and positions.
 - Rounded corners, gradient outlines, soft shadows, and adjustable transparency.
 - Separate color schemes for Windows light and dark modes, applied automatically when Windows changes its color mode.
@@ -16,6 +19,8 @@ Widgets stay behind regular application windows and do not appear in the taskbar
 - System tray controls, optional Windows startup, and a filterable event log.
 
 ## Build and run
+
+Download `desktop-widgets.exe` from the [latest release](https://github.com/zenden2k/RustDesktopWidgets/releases/latest), or build it from source using the instructions below.
 
 ### Requirements
 
@@ -29,6 +34,8 @@ From the repository directory, run the following commands in PowerShell.
 cargo build --release --locked
 .\target\release\desktop-widgets.exe
 ```
+
+Windows MSVC builds link the Visual C++ runtime statically. Installing the Visual C++ Redistributable is unnecessary to run the application.
 
 For development and automated tests, use the commands below.
 
@@ -64,7 +71,7 @@ Each instance has its own editable name and transparency setting. A transparency
 3. Set the interface name. The default is `ISP`.
 4. Click **Apply connection** to start monitoring the selected interface.
 
-The graph uses separate lines for download and upload rates. Its scale adjusts to the recorded history by default. Enter a maximum speed in Mbps to use a fixed scale. Missing measurements appear as gaps, and connection problems are reported in the widget and the event log.
+The graph uses separate lines for download and upload rates. Its scale adjusts to the recorded history by default. Each current speed and the graph axis automatically display bps, kbps, Mbps or Gbps according to their respective magnitudes. Enter a maximum speed in Mbps to use a fixed scale. Missing measurements appear as gaps, and connection problems are reported in the widget and the event log.
 
 The implementation follows the RCI interaction used by the [KeeneticRainmeterPlugin](https://github.com/zenden2k/KeeneticRainmeterPlugin) project. It uses challenge-response authentication at `/auth` and retrieves `rxspeed` and `txspeed` via `show/interface/rrd`. Both HTTP and HTTPS are supported. HTTPS uses standard certificate validation.
 

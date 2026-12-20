@@ -19,8 +19,25 @@ pub fn model<T: Clone + 'static>(items: Vec<T>) -> ModelRc<T> {
 fn percent(value: Option<f32>) -> SharedString {
     value.map_or_else(|| "—".into(), |v| format!("{v:.0}%").into())
 }
-fn speed(value: Option<f32>) -> SharedString {
-    value.map_or_else(|| "—".into(), |v| format!("{v:.1}").into())
+// Traffic samples and saved scale settings are expressed in Mbps.
+fn speed_unit(mbps: f32, lang: Language) -> (f32, &'static str) {
+    match mbps {
+        v if v >= 1000.0 => (1000.0, lang.text("Gbps", "Гбит/с")),
+        v if v >= 1.0 => (1.0, lang.text("Mbps", "Мбит/с")),
+        v if v >= 0.001 => (0.001, lang.text("kbps", "кбит/с")),
+        _ => (0.000001, lang.text("bps", "бит/с")),
+    }
+}
+fn speed(value: Option<f32>, lang: Language) -> SharedString {
+    value.map_or_else(
+        || "—".into(),
+        |v| {
+            let (divisor, unit) = speed_unit(v, lang);
+            let scaled = v / divisor;
+            let precision = if scaled > 0.0 && scaled < 10.0 { 2 } else { 1 };
+            format!("{scaled:.precision$} {unit}").into()
+        },
+    )
 }
 fn metric(label: &str, value: Option<f32>, detail: &str) -> MetricRow {
     MetricRow {
@@ -128,7 +145,7 @@ impl WidgetInstance {
                 }
             }
             WidgetKind::Graph(c) => {
-                self.window.set_card_height(276);
+                self.window.set_card_height(288);
                 self.window.set_subheading(
                     lang.text("Live system activity", "Нагрузка в реальном времени")
                         .into(),
@@ -185,7 +202,7 @@ impl WidgetInstance {
                 );
             }
             WidgetKind::Keenetic(c) => {
-                self.window.set_card_height(292);
+                self.window.set_card_height(287);
                 self.window.set_subheading(c.interface.as_str().into());
                 let connection = ConnectionConfig::from(c);
                 if self.router.as_ref().is_none_or(|r| r.config != connection) {
@@ -225,12 +242,13 @@ impl WidgetInstance {
                 self.window
                     .set_primary_label(lang.text("↓ Download", "↓ Загрузка").into());
                 self.window
-                    .set_primary_value(speed(data.current.map(|s| s.down)));
+                    .set_primary_value(speed(data.current.map(|s| s.down), lang));
                 self.window
                     .set_secondary_label(lang.text("↑ Upload", "↑ Отдача").into());
                 self.window
-                    .set_secondary_value(speed(data.current.map(|s| s.up)));
-                self.set_scale(scale, c.history_seconds, lang.text("Mbps", "Мбит/с"), lang);
+                    .set_secondary_value(speed(data.current.map(|s| s.up), lang));
+                let (divisor, unit) = speed_unit(scale, lang);
+                self.set_scale(scale / divisor, c.history_seconds, unit, lang);
                 self.window
                     .set_condition(connection_label(data.state, lang).into());
                 self.status = Some(data.state);
@@ -308,9 +326,13 @@ pub fn connection_label(status: ConnectionState, lang: Language) -> &'static str
     }
 }
 fn nice_scale(max: f32) -> f32 {
+    if max == 0.0 {
+        return 0.001;
+    }
     for scale in [
-        1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0, 2500.0, 5000.0, 10000.0,
-        100000.0,
+        0.000001, 0.000002, 0.000005, 0.00001, 0.00002, 0.00005, 0.0001, 0.0002, 0.0005, 0.001,
+        0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0,
+        200.0, 500.0, 1000.0, 2500.0, 5000.0, 10000.0, 100000.0,
     ] {
         if max <= scale {
             return scale;
@@ -394,6 +416,24 @@ fn tangent(points: &[Option<(f32, f32)>], index: usize) -> f32 {
 mod tests {
     use super::*;
     #[test]
+    fn keenetic_speed_uses_localized_units_for_each_magnitude() {
+        for (value, expected) in [
+            (0.0, "0.0 bps"),
+            (0.000125, "125.0 bps"),
+            (0.001, "1.00 kbps"),
+            (0.025, "25.0 kbps"),
+            (1.0, "1.00 Mbps"),
+            (1250.0, "1.25 Gbps"),
+        ] {
+            assert_eq!(speed(Some(value), Language::English).as_str(), expected);
+        }
+        assert_eq!(
+            speed(Some(0.125), Language::Russian).as_str(),
+            "125.0 кбит/с"
+        );
+        assert_eq!(speed(None, Language::Russian).as_str(), "—");
+    }
+    #[test]
     fn keenetic_curves_pass_through_samples_without_bridging_gaps() {
         let curve = path(
             [
@@ -416,7 +456,9 @@ mod tests {
     }
     #[test]
     fn graph_scales_to_the_peak_and_leaves_gaps_for_missing_data() {
-        assert_eq!(nice_scale(0.0), 1.0);
+        assert_eq!(nice_scale(0.0), 0.001);
+        assert_eq!(nice_scale(0.000003), 0.000005);
+        assert_eq!(nice_scale(0.017), 0.02);
         assert_eq!(nice_scale(17.0), 20.0);
         assert_eq!(
             path([Some(100.0), None, Some(0.0)].into_iter(), 3, 100.0, false).as_str(),
