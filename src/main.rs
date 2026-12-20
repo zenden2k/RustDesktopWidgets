@@ -5,6 +5,7 @@ mod desktop_window;
 mod event_log;
 mod keenetic;
 mod layered_surface;
+mod localization;
 mod performance;
 mod platform;
 mod telemetry;
@@ -55,12 +56,446 @@ mod ui_tests {
         ComponentHandle, LogicalSize,
         platform::{PlatformError, PointerEventButton, set_platform},
     };
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn bundled_language_switch_updates_existing_and_new_windows() {
+        use crate::localization::Language;
+
+        i_slint_backend_testing::init_no_event_loop();
+        let settings = SettingsWindow::new().unwrap();
+        slint::select_bundled_translation(Language::Russian.locale()).unwrap();
+        let log = LogWindow::new().unwrap();
+
+        for language in [Language::Russian, Language::English, Language::Russian] {
+            slint::select_bundled_translation(language.locale()).unwrap();
+            settings.set_language(language.index());
+            assert!(
+                ElementHandle::find_by_accessible_label(&settings, language.text("Widgets"))
+                    .next()
+                    .is_some()
+            );
+            assert!(
+                ElementHandle::find_by_accessible_label(&log, language.text("Full text"))
+                    .next()
+                    .is_some()
+            );
+            assert_eq!(Language::English.text("Event log"), "Event log");
+            assert_eq!(Language::Russian.text("Event log"), "Журнал событий");
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn log_switches_between_selectable_cards_and_full_text() {
+        use slint::{LogicalPosition, platform::WindowEvent};
+
+        set_platform(Box::new(TestingBackend::new(TestingBackendOptions {
+            mock_time: true,
+            threading: false,
+            renderer_name: Some("software".into()),
+        })))
+        .unwrap();
+        let log = LogWindow::new().unwrap();
+        log.set_p(theme::palette(config::Theme::Ocean));
+        log.set_entries(widgets::model(vec![LogRow {
+            time: "2026-12-20 12:00:00".into(),
+            widget: "Test widget".into(),
+            level: "ERROR".into(),
+            message: "Проверяем выделение текста".into(),
+        }]));
+        let full_text = "2026-12-20 12:00:00  ERROR  Test widget\nПроверяем выделение текста";
+        log.set_log_text(full_text.into());
+        log.window().set_size(LogicalSize::new(800.0, 560.0));
+        log.show().unwrap();
+        let record = ElementHandle::find_by_element_type_name(&log, "StyledText")
+            .next()
+            .unwrap();
+        let position = record.absolute_position();
+        let start = LogicalPosition::new(position.x + 2.0, position.y + 6.0);
+        let end = LogicalPosition::new(position.x + 130.0, position.y + 6.0);
+        let snapshot = log.window().take_snapshot().unwrap();
+        assert!(
+            snapshot
+                .as_slice()
+                .iter()
+                .any(|pixel| { (pixel.r, pixel.g, pixel.b) == (0xef, 0x77, 0x70) })
+        );
+        log.window().dispatch_event(WindowEvent::PointerPressed {
+            position: start,
+            button: PointerEventButton::Left,
+        });
+        log.window()
+            .dispatch_event(WindowEvent::PointerMoved { position: end });
+        log.window().dispatch_event(WindowEvent::PointerReleased {
+            position: end,
+            button: PointerEventButton::Left,
+        });
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(1));
+        assert!(log.get_has_selection());
+
+        slint::select_bundled_translation("en").unwrap();
+        ElementHandle::find_by_accessible_label(&log, "Full text")
+            .next()
+            .unwrap()
+            .mock_single_click(PointerEventButton::Left);
+        let text_view = ElementHandle::find_by_element_type_name(&log, "TextEdit")
+            .next()
+            .unwrap();
+        assert_eq!(text_view.accessible_value().as_deref(), Some(full_text));
+        let size = text_view.size();
+        assert!(size.width > 600.0 && size.height > 300.0, "{size:?}");
+        assert!(!log.get_has_selection());
+
+        let position = text_view.absolute_position();
+        let start = LogicalPosition::new(position.x + 14.0, position.y + 18.0);
+        let end = LogicalPosition::new(position.x + 130.0, position.y + 18.0);
+        log.window().dispatch_event(WindowEvent::PointerPressed {
+            position: start,
+            button: PointerEventButton::Left,
+        });
+        log.window()
+            .dispatch_event(WindowEvent::PointerMoved { position: end });
+        log.window().dispatch_event(WindowEvent::PointerReleased {
+            position: end,
+            button: PointerEventButton::Left,
+        });
+        assert!(log.get_has_selection());
+
+        ElementHandle::find_by_accessible_label(&log, "Cards")
+            .next()
+            .unwrap()
+            .mock_single_click(PointerEventButton::Left);
+        assert!(
+            ElementHandle::find_by_accessible_label(&log, "Full text")
+                .next()
+                .is_some()
+        );
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn log_scrollbars_follow_every_palette_and_allow_scrolling() {
+        use slint::{LogicalPosition, platform::WindowEvent};
+
+        set_platform(Box::new(TestingBackend::new(TestingBackendOptions {
+            mock_time: true,
+            threading: false,
+            renderer_name: Some("software".into()),
+        })))
+        .unwrap();
+        let log = LogWindow::new().unwrap();
+        slint::select_bundled_translation("en").unwrap();
+        log.set_entries(widgets::model(
+            (0..60)
+                .map(|index| LogRow {
+                    time: "12:00:00".into(),
+                    widget: "Test widget".into(),
+                    level: "INFO".into(),
+                    message: format!("Event {index}").into(),
+                })
+                .collect(),
+        ));
+        log.set_log_text("12:00:00  INFO  Test widget\nEvent\n\n".repeat(60).into());
+        log.window().set_size(LogicalSize::new(800.0, 560.0));
+        log.show().unwrap();
+
+        let assert_palette = |theme| {
+            let palette = theme::palette(theme);
+            log.set_theme(theme.index());
+            log.set_p(palette.clone());
+            let snapshot = log.window().take_snapshot().unwrap();
+            let width = snapshot.width() as usize;
+            let pixels = snapshot.as_slice();
+            for color in [palette.track, palette.scrollbar_thumb] {
+                assert!(
+                    pixels.chunks_exact(width).skip(140).take(350).any(|row| {
+                        row[width - 48..width - 10].iter().any(|pixel| {
+                            (pixel.r, pixel.g, pixel.b)
+                                == (color.red(), color.green(), color.blue())
+                        })
+                    }),
+                    "Missing scrollbar color for {theme:?}"
+                );
+            }
+        };
+
+        for theme in config::Theme::ALL {
+            assert_palette(theme);
+        }
+
+        let first = ElementHandle::find_by_element_type_name(&log, "StyledText")
+            .next()
+            .unwrap();
+        let start_y = first.absolute_position().y;
+        let position = first.absolute_position();
+        log.window().dispatch_event(WindowEvent::PointerScrolled {
+            position: LogicalPosition::new(position.x + 30.0, position.y + 20.0),
+            delta_x: 0.0,
+            delta_y: -160.0,
+        });
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(100));
+        assert!(first.absolute_position().y < start_y);
+
+        let bar = ElementHandle::find_by_element_type_name(&log, "ThemedScrollBar")
+            .find(|bar| bar.size().width == 14.0 && bar.absolute_position().x > 760.0)
+            .unwrap();
+        let bar_position = bar.absolute_position();
+        let before_track_click = first.absolute_position().y;
+        let bottom = LogicalPosition::new(
+            bar_position.x + 7.0,
+            bar_position.y + bar.size().height - 5.0,
+        );
+        log.window().dispatch_event(WindowEvent::PointerPressed {
+            position: bottom,
+            button: PointerEventButton::Left,
+        });
+        log.window().dispatch_event(WindowEvent::PointerReleased {
+            position: bottom,
+            button: PointerEventButton::Left,
+        });
+        let after_track_click = first.absolute_position().y;
+        assert!(after_track_click < before_track_click);
+
+        log.window().dispatch_event(WindowEvent::PointerPressed {
+            position: bottom,
+            button: PointerEventButton::Left,
+        });
+        let middle = LogicalPosition::new(bottom.x, bar_position.y + bar.size().height / 2.0);
+        log.window()
+            .dispatch_event(WindowEvent::PointerMoved { position: middle });
+        log.window().dispatch_event(WindowEvent::PointerReleased {
+            position: middle,
+            button: PointerEventButton::Left,
+        });
+        assert!(first.absolute_position().y > after_track_click);
+
+        ElementHandle::find_by_accessible_label(&log, "Full text")
+            .next()
+            .unwrap()
+            .mock_single_click(PointerEventButton::Left);
+        for theme in config::Theme::ALL {
+            assert_palette(theme);
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn log_reclaims_scrollbar_space_when_content_fits() {
+        i_slint_backend_testing::init_no_event_loop();
+        let log = LogWindow::new().unwrap();
+        slint::select_bundled_translation("en").unwrap();
+        log.set_p(theme::palette(config::Theme::Light));
+        log.window().set_size(LogicalSize::new(800.0, 560.0));
+        let set_entries = |count| {
+            log.set_entries(widgets::model(
+                (0..count)
+                    .map(|index| LogRow {
+                        time: "12:00:00".into(),
+                        widget: "Test widget".into(),
+                        level: "INFO".into(),
+                        message: format!("Event {index}").into(),
+                    })
+                    .collect(),
+            ));
+            log.set_log_text("Event\n".repeat(count).into());
+            i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(1));
+        };
+        set_entries(1);
+        log.show().unwrap();
+
+        let card_width = || {
+            ElementHandle::find_by_element_type_name(&log, "LogCard")
+                .next()
+                .unwrap()
+                .size()
+                .width
+        };
+        let full_card_width = 800.0 - 2.0 * (18.0 + 8.0);
+        assert_eq!(card_width(), full_card_width);
+        set_entries(60);
+        assert_eq!(card_width(), full_card_width - 14.0);
+        set_entries(1);
+        assert_eq!(card_width(), full_card_width);
+
+        ElementHandle::find_by_accessible_label(&log, "Full text")
+            .next()
+            .unwrap()
+            .mock_single_click(PointerEventButton::Left);
+        let input_width = || {
+            ElementHandle::find_by_element_type_name(&log, "TextInput")
+                .next()
+                .unwrap()
+                .size()
+                .width
+        };
+        let full_input_width = 800.0 - 2.0 * (18.0 + 12.0);
+        assert_eq!(input_width(), full_input_width);
+        set_entries(60);
+        assert_eq!(input_width(), full_input_width - 14.0);
+        set_entries(1);
+        assert_eq!(input_width(), full_input_width);
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn log_filter_can_select_an_item_after_scrolling_the_popup() {
+        set_platform(Box::new(TestingBackend::new(TestingBackendOptions {
+            mock_time: true,
+            threading: false,
+            renderer_name: Some("software".into()),
+        })))
+        .unwrap();
+        let log = LogWindow::new().unwrap();
+        slint::select_bundled_translation("en").unwrap();
+        let palette = theme::palette(config::Theme::Ocean);
+        log.set_p(palette.clone());
+        log.set_filters(widgets::model(
+            (0..12)
+                .map(|index| format!("Filter {index}").into())
+                .collect(),
+        ));
+        log.set_selected(0);
+        log.window().set_size(LogicalSize::new(800.0, 560.0));
+        log.show().unwrap();
+        let selection = std::rc::Rc::new(std::cell::Cell::new(-1));
+        let selected = selection.clone();
+        log.on_filter(move |index| selected.set(index));
+
+        let combo = ElementHandle::find_by_element_type_name(&log, "ComboBox")
+            .next()
+            .unwrap();
+        combo.mock_single_click(PointerEventButton::Left);
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(1));
+        assert_eq!(combo.accessible_expanded(), Some(true));
+        let scrolling_item_width = ElementHandle::find_by_accessible_label(&log, "Filter 1")
+            .next()
+            .unwrap()
+            .size()
+            .width;
+        let bar = ElementHandle::find_by_element_type_name(&log, "ThemedScrollBar")
+            .find(|bar| bar.size().width == 14.0 && bar.size().height == 248.0)
+            .unwrap();
+        let snapshot = log.window().take_snapshot().unwrap();
+        let track = palette.track;
+        let bar_x = (combo.absolute_position().x + bar.absolute_position().x + 7.0) as usize;
+        let bar_y = (combo.absolute_position().y + bar.absolute_position().y) as usize;
+        assert!(
+            snapshot
+                .as_slice()
+                .chunks_exact(snapshot.width() as usize)
+                .skip(bar_y)
+                .take(bar.size().height as usize)
+                .any(|row| (row[bar_x].r, row[bar_x].g, row[bar_x].b)
+                    == (track.red(), track.green(), track.blue()))
+        );
+        ElementHandle::find_by_accessible_label(&log, "Filter 0")
+            .next()
+            .unwrap()
+            .scroll(0.0, -1000.0);
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(100));
+        ElementHandle::find_by_accessible_label(&log, "Filter 11")
+            .next()
+            .unwrap()
+            .mock_single_click(PointerEventButton::Left);
+        assert_eq!(selection.get(), 11);
+        assert_eq!(combo.accessible_expanded(), Some(false));
+
+        log.set_filters(widgets::model(vec!["First".into(), "Second".into()]));
+        log.set_selected(0);
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(1));
+        combo.mock_single_click(PointerEventButton::Left);
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(1));
+        assert_eq!(
+            ElementHandle::find_by_accessible_label(&log, "Second")
+                .next()
+                .unwrap()
+                .size()
+                .width,
+            scrolling_item_width + 14.0
+        );
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn add_widget_button_centers_label_and_uses_palette_accent() {
+        set_platform(Box::new(TestingBackend::new(TestingBackendOptions {
+            mock_time: true,
+            threading: false,
+            renderer_name: Some("software".into()),
+        })))
+        .unwrap();
+        let settings = SettingsWindow::new().unwrap();
+        slint::select_bundled_translation("en").unwrap();
+        settings.set_p(theme::palette(config::Theme::Light));
+        settings.window().set_size(LogicalSize::new(920.0, 700.0));
+        settings.show().unwrap();
+        ElementHandle::find_by_element_type_name(&settings, "Action")
+            .find(|element| {
+                element
+                    .accessible_label()
+                    .is_some_and(|label| label == "Widgets")
+            })
+            .unwrap()
+            .mock_single_click(PointerEventButton::Left);
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(1));
+
+        for (language, label) in [
+            ("en", "Add widget"),
+            ("ru", "Добавить виджет"),
+            ("en", "Add widget"),
+        ] {
+            slint::select_bundled_translation(language).unwrap();
+            for theme in config::Theme::ALL {
+                let palette = theme::palette(theme);
+                settings.set_p(palette.clone());
+                i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(1));
+                let button = ElementHandle::find_by_accessible_label(&settings, label)
+                    .next()
+                    .unwrap();
+                let text = button
+                    .query_descendants()
+                    .match_id("Action::action-label")
+                    .find_first()
+                    .unwrap();
+                let position = button.absolute_position();
+                let size = button.size();
+                let text_position = text.absolute_position();
+                let text_size = text.size();
+                let center = position.x + size.width / 2.0;
+                let text_center = text_position.x + text_size.width / 2.0;
+                assert!((center - text_center).abs() <= 1.0);
+                assert!(
+                    (position.y + size.height / 2.0 - text_position.y - text_size.height / 2.0)
+                        .abs()
+                        <= 1.0
+                );
+
+                let snapshot = settings.window().take_snapshot().unwrap();
+                let accent = palette.accent;
+                let icon_area = position.x as usize + 1..text_position.x as usize;
+                assert!(
+                    snapshot
+                        .as_slice()
+                        .chunks_exact(snapshot.width() as usize)
+                        .skip(position.y as usize + 1)
+                        .take(size.height as usize - 2)
+                        .any(|row| row[icon_area.clone()].iter().any(|pixel| {
+                            (pixel.r, pixel.g, pixel.b)
+                                == (accent.red(), accent.green(), accent.blue())
+                        })),
+                    "Missing plus icon color for {theme:?}"
+                );
+            }
+        }
+    }
+
     #[cfg(debug_assertions)]
     #[test]
     fn add_widget_menu_activates_each_type() {
         i_slint_backend_testing::init_no_event_loop();
         let settings = SettingsWindow::new().unwrap();
-        settings.set_ru(false);
+        slint::select_bundled_translation("en").unwrap();
         settings.set_p(theme::palette(config::Theme::Light));
         settings.window().set_size(LogicalSize::new(920.0, 700.0));
         settings.show().unwrap();
@@ -79,7 +514,7 @@ mod ui_tests {
         action("Widgets").mock_single_click(PointerEventButton::Left);
         i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(1));
         for index in 0..3 {
-            let button = action("Add widget  ▾");
+            let button = action("Add widget");
             button.mock_single_click(PointerEventButton::Left);
             i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(1));
             let items: Vec<_> =
@@ -96,7 +531,7 @@ mod ui_tests {
     fn choosing_each_system_theme_profile_emits_its_own_setting() {
         i_slint_backend_testing::init_no_event_loop();
         let settings = SettingsWindow::new().unwrap();
-        settings.set_ru(false);
+        slint::select_bundled_translation("en").unwrap();
         settings.set_p(theme::palette(config::Theme::Light));
         settings.set_light_theme(config::Theme::Light.index());
         settings.set_dark_theme(config::Theme::Dark.index());
@@ -124,10 +559,72 @@ mod ui_tests {
 
     #[cfg(debug_assertions)]
     #[test]
+    fn settings_reclaim_scrollbar_space_when_content_fits() {
+        i_slint_backend_testing::init_no_event_loop();
+        let settings = SettingsWindow::new().unwrap();
+        slint::select_bundled_translation("en").unwrap();
+        settings.set_p(theme::palette(config::Theme::Light));
+        settings.set_selected(0);
+        settings.set_kind(2);
+        let set_widgets = |count| {
+            settings.set_widgets(widgets::model(
+                (0..count)
+                    .map(|index| WidgetListItem {
+                        name: format!("Widget {index}").into(),
+                        detail: "Details".into(),
+                        enabled: true,
+                    })
+                    .collect(),
+            ));
+            i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(1));
+        };
+        set_widgets(1);
+        settings.window().set_size(LogicalSize::new(920.0, 620.0));
+        settings.show().unwrap();
+        ElementHandle::find_by_element_type_name(&settings, "Action")
+            .find(|element| {
+                element
+                    .accessible_label()
+                    .is_some_and(|label| label == "Widgets")
+            })
+            .unwrap()
+            .mock_single_click(PointerEventButton::Left);
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(1));
+
+        let log_button_right = || {
+            let button = ElementHandle::find_by_accessible_label(&settings, "Log")
+                .next()
+                .unwrap();
+            button.absolute_position().x + button.size().width
+        };
+        let full_right = log_button_right();
+        set_widgets(12);
+        assert_eq!(log_button_right(), full_right - 14.0);
+        set_widgets(1);
+        assert_eq!(log_button_right(), full_right);
+
+        let field_width = || {
+            ElementHandle::find_by_element_type_name(&settings, "LineEdit")
+                .next()
+                .unwrap()
+                .size()
+                .width
+        };
+        let narrow_width = field_width();
+        settings.window().set_size(LogicalSize::new(920.0, 1100.0));
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(1));
+        assert_eq!(field_width(), narrow_width + 14.0);
+        settings.window().set_size(LogicalSize::new(920.0, 620.0));
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(1));
+        assert_eq!(field_width(), narrow_width);
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
     fn transparency_field_follows_selected_widget_after_editing() {
         i_slint_backend_testing::init_no_event_loop();
         let settings = SettingsWindow::new().unwrap();
-        settings.set_ru(false);
+        slint::select_bundled_translation("en").unwrap();
         settings.set_p(theme::palette(config::Theme::Light));
         settings.set_selected(0);
         settings.set_kind(0);

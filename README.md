@@ -44,6 +44,14 @@ cargo run --locked
 cargo test --locked
 ```
 
+### Translations
+
+The English source strings and the Russian gettext catalog at
+`translations/ru/LC_MESSAGES/desktop-widgets.po` are bundled into the executable at build time.
+Use Slint's `@tr("English text")` for UI strings and `Language::text("English text")`
+for localized text generated in Rust. Both use the same context-free PO catalog.
+Rebuild the application after editing the translations.
+
 ## Usage
 
 The Settings window opens on the first launch with a single System status widget enabled. On subsequent launches, the application starts in the system tray. Open Settings from the tray menu at any time.
@@ -100,6 +108,7 @@ Keenetic passwords are encrypted with Windows Data Protection API (DPAPI) for th
 | `src/desktop_window.rs`, `src/layered_surface.rs` | Desktop window positioning, non-activating drag behavior, and per-pixel alpha composition |
 | `src/platform.rs` | Windows integration, system theme detection, DPAPI, startup and single-instance handling |
 | `src/event_log.rs` | Bounded, persistent event logging |
+| `src/localization.rs`, `translations/` | Language selection and shared bundled translations |
 | `src/theme.rs`, `ui/app.slint` | Color palettes and reusable Slint UI components |
 | `src/tray.rs` | System tray icon and localized menu |
 

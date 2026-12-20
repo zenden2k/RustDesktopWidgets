@@ -1066,6 +1066,7 @@ dependencies = [
  "md5",
  "raw-window-handle",
  "reqwest",
+ "rspolib",
  "serde",
  "serde_json",
  "sha2",

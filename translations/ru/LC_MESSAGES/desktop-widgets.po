@@ -1,0 +1,311 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Desktop Widgets 0.1.0\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+msgid "Active"
+msgstr "Активна"
+
+msgid "Add widget"
+msgstr "Добавить виджет"
+
+msgid "All widgets"
+msgstr "Все виджеты"
+
+msgid "Appearance follows the Windows color mode."
+msgstr "Оформление переключается вместе с темой Windows."
+
+msgid "Application"
+msgstr "Приложение"
+
+msgid "Application started"
+msgstr "Приложение запущено"
+
+msgid "Apply connection"
+msgstr "Применить подключение"
+
+msgid "Authentication failed"
+msgstr "Ошибка авторизации"
+
+msgid "CPU · GPU · Storage"
+msgstr "CPU · GPU · Диски"
+
+msgid "Cards"
+msgstr "Карточки"
+
+msgid "Changes take effect immediately."
+msgstr "Изменения применяются сразу."
+
+msgid "Clear"
+msgstr "Очистить"
+
+msgid "Color schemes"
+msgstr "Цветовые схемы"
+
+msgid "Configure connection in Settings"
+msgstr "Настройте подключение"
+
+msgid "Connected"
+msgstr "Подключено"
+
+msgid "Connecting…"
+msgstr "Подключение…"
+
+msgid "Copy"
+msgstr "Копировать"
+
+msgid "Could not change Windows startup"
+msgstr "Не удалось изменить автозапуск Windows"
+
+msgid "Could not create widget window"
+msgstr "Не удалось создать окно виджета"
+
+msgid "Could not load configuration"
+msgstr "Не удалось загрузить настройки"
+
+msgid "Could not protect the password"
+msgstr "Не удалось защитить пароль"
+
+msgid "Could not save settings"
+msgstr "Не удалось сохранить настройки"
+
+msgid "Could not switch language"
+msgstr "Не удалось переключить язык"
+
+msgid "Cut"
+msgstr "Вырезать"
+
+msgid "Dark"
+msgstr "Тёмная"
+
+msgid "Dark Windows theme"
+msgstr "Тёмная тема Windows"
+
+msgid "Desktop Widgets — Log"
+msgstr "Desktop Widgets — Журнал"
+
+msgid "Desktop Widgets — Settings"
+msgstr "Desktop Widgets — Настройки"
+
+msgid "Desktop position"
+msgstr "Положение на рабочем столе"
+
+msgid "Desktop widget"
+msgstr "Виджет рабочего стола"
+
+msgid "Desktop widgets"
+msgstr "Виджеты рабочего стола"
+
+msgid "Disk"
+msgstr "Диск"
+
+msgid "Disk activity"
+msgstr "Активность диска"
+
+msgid "Disks"
+msgstr "Диски"
+
+msgid "Display language"
+msgstr "Язык интерфейса"
+
+msgid "Enabled"
+msgstr "Включён"
+
+msgid "Enter a valid HTTP(S) router URL"
+msgstr "Введите корректный HTTP(S) адрес роутера"
+
+msgid "Event log"
+msgstr "Журнал событий"
+
+msgid "Full text"
+msgstr "Весь текст"
+
+msgid "GB"
+msgstr "ГБ"
+
+msgid "Gbps"
+msgstr "Гбит/с"
+
+msgid "General"
+msgstr "Основные"
+
+msgid "General settings"
+msgstr "Основные параметры"
+
+msgid "Graph metric"
+msgstr "Показатель графика"
+
+msgid "History, sec"
+msgstr "История, сек"
+
+msgid "Interface"
+msgstr "Интерфейс"
+
+msgid "Invalid interface or response"
+msgstr "Неверный интерфейс или ответ"
+
+msgid "Last 2,000 events"
+msgstr "Последние 2000 событий"
+
+msgid "Lavender"
+msgstr "Лаванда"
+
+msgid "Light"
+msgstr "Светлая"
+
+msgid "Light Windows theme"
+msgstr "Светлая тема Windows"
+
+msgid "Live"
+msgstr "В реальном времени"
+
+msgid "Live system activity"
+msgstr "Нагрузка в реальном времени"
+
+msgid "Log"
+msgstr "Лог"
+
+msgid "Mbps"
+msgstr "Мбит/с"
+
+msgid "Metrics"
+msgstr "Показатели"
+
+msgid "Metrics updated"
+msgstr "Показатели изменены"
+
+msgid "Name"
+msgstr "Название"
+
+msgid "No metrics available"
+msgstr "Нет доступных показателей"
+
+msgid "Ocean"
+msgstr "Океан"
+
+msgid "Offset X"
+msgstr "Отступ X"
+
+msgid "Offset Y"
+msgstr "Отступ Y"
+
+msgid "Parameters"
+msgstr "Параметры"
+
+msgid "Parameters updated"
+msgstr "Параметры изменены"
+
+msgid "Password"
+msgstr "Пароль"
+
+msgid "Paste"
+msgstr "Вставить"
+
+msgid "Quit"
+msgstr "Выход"
+
+msgid "Redo"
+msgstr "Повторить"
+
+msgid "Refresh, sec"
+msgstr "Обновление, сек"
+
+msgid "Remove"
+msgstr "Удалить"
+
+msgid "Router URL"
+msgstr "Адрес роутера"
+
+msgid "Router parameters applied"
+msgstr "Параметры роутера применены"
+
+msgid "Router unavailable"
+msgstr "Роутер недоступен"
+
+msgid "Scale Mbps (0 = auto)"
+msgstr "Шкала Мбит/с (0 = авто)"
+
+msgid "Select All"
+msgstr "Выделить всё"
+
+msgid "Select a widget"
+msgstr "Выберите виджет"
+
+msgid "Select all"
+msgstr "Выделить всё"
+
+msgid "Select entry"
+msgstr "Выделить запись"
+
+msgid "Settings"
+msgstr "Настройки"
+
+msgid "Start with Windows"
+msgstr "Запускать вместе с системой"
+
+msgid "System load"
+msgstr "График нагрузки"
+
+msgid "System status"
+msgstr "Состояние системы"
+
+msgid "Transparency, %"
+msgstr "Прозрачность, %"
+
+msgid "Undo"
+msgstr "Отменить"
+
+msgid "Username"
+msgstr "Имя пользователя"
+
+msgid "Waiting for measurements"
+msgstr "Ожидание измерений"
+
+msgid "Widget"
+msgstr "Виджет"
+
+msgid "Widget created"
+msgstr "Виджет создан"
+
+msgid "Widget disabled"
+msgstr "Виджет выключен"
+
+msgid "Widget enabled"
+msgstr "Виджет включён"
+
+msgid "Widget initialized"
+msgstr "Виджет инициализирован"
+
+msgid "Widget moved"
+msgstr "Виджет перемещён"
+
+msgid "Widget removed"
+msgstr "Виджет удалён"
+
+msgid "Widget update failed"
+msgstr "Ошибка обновления виджета"
+
+msgid "Widgets"
+msgstr "Виджеты"
+
+msgid "Widgets appear after signing in to Windows."
+msgstr "Виджеты появятся после входа в Windows."
+
+msgid "bps"
+msgstr "бит/с"
+
+msgid "kbps"
+msgstr "кбит/с"
+
+msgid "s"
+msgstr "с"
+
+msgid "↑ Upload"
+msgstr "↑ Отдача"
+
+msgid "↓ Download"
+msgstr "↓ Загрузка"

@@ -1,0 +1,135 @@
+import { Palette } from "palette.slint";
+import { ScrollView as StandardScrollView } from "std-widgets.slint";
+
+component ThemedScrollBar inherits Rectangle {
+    in property <Palette> p;
+    in property <bool> horizontal;
+    in property <length> maximum;
+    in property <length> page-size;
+    in-out property <length> value;
+    callback scrolled();
+
+    private property <length> track-length: max(0px, (horizontal ? self.width : self.height) - 4px);
+    private property <length> thumb-length: maximum > 0px ? min(track-length, max(24px, track-length * page-size / (page-size + maximum))) : track-length;
+    private property <length> travel: track-length - thumb-length;
+    private property <length> thumb-position: maximum > 0px ? travel * -value.clamp(-maximum, 0px) / maximum : 0px;
+    private property <length> drag-start;
+    private property <length> drag-value;
+
+    Rectangle {
+        x: root.horizontal ? 2px : 3px;
+        y: root.horizontal ? 3px : 2px;
+        width: root.horizontal ? root.track-length : root.width - 6px;
+        height: root.horizontal ? root.height - 6px : root.track-length;
+        border-radius: 4px;
+        background: root.p.track;
+
+        Rectangle {
+            x: root.horizontal ? root.thumb-position : 0px;
+            y: root.horizontal ? 0px : root.thumb-position;
+            width: root.horizontal ? root.thumb-length : parent.width;
+            height: root.horizontal ? parent.height : root.thumb-length;
+            border-radius: 4px;
+            background: hit.pressed ? root.p.accent : hit.has-hover ? root.p.accent.with-alpha(0.85) : root.p.scrollbar-thumb;
+        }
+    }
+
+    hit := TouchArea {
+        pointer-event(event) => {
+            if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
+                let position = root.horizontal ? self.mouse-x : self.mouse-y;
+                if root.travel > 0px && (position < root.thumb-position + 2px || position > root.thumb-position + root.thumb-length + 2px) {
+                    root.value = -(position - 2px - root.thumb-length / 2).clamp(0px, root.travel) * root.maximum / root.travel;
+                    root.scrolled();
+                }
+                root.drag-start = position;
+                root.drag-value = root.value;
+            }
+        }
+
+        moved => {
+            if self.pressed && root.travel > 0px {
+                let position = root.horizontal ? self.mouse-x : self.mouse-y;
+                root.value = (root.drag-value - (position - root.drag-start) * root.maximum / root.travel).clamp(-root.maximum, 0px);
+                root.scrolled();
+            }
+        }
+
+        scroll-event(event) => {
+            let delta = root.horizontal ? event.delta-x : event.delta-y;
+            if delta != 0px {
+                root.value = (root.value + delta).clamp(-root.maximum, 0px);
+                root.scrolled();
+                return accept;
+            }
+            reject
+        }
+    }
+}
+
+export component ScrollView {
+    in property <Palette> p;
+    in-out property <length> content-width <=> view.content-width;
+    in-out property <length> content-height <=> view.content-height;
+    in-out property <length> content-x <=> view.content-x;
+    in-out property <length> content-y <=> view.content-y;
+    out property <length> visible-width <=> view.visible-width;
+    out property <length> visible-height <=> view.visible-height;
+    out property <length> vertical-scrollbar-inset: 0px;
+    in property <ScrollBarPolicy> vertical-scrollbar-policy: as-needed;
+    in property <ScrollBarPolicy> horizontal-scrollbar-policy: as-needed;
+    in property <bool> mouse-drag-pan-enabled <=> view.mouse-drag-pan-enabled;
+    callback scrolled <=> view.scrolled;
+
+    private property <length> maximum-x: max(0px, content-width - visible-width);
+    private property <length> maximum-y: max(0px, content-height - visible-height);
+    private property <length> scrollbar-width: 14px;
+    private property <bool> show-x: horizontal-scrollbar-policy == ScrollBarPolicy.always-on || (horizontal-scrollbar-policy == ScrollBarPolicy.as-needed && maximum-x > 0px);
+    private property <bool> show-y: vertical-scrollbar-policy == ScrollBarPolicy.always-on || (vertical-scrollbar-policy == ScrollBarPolicy.as-needed && maximum-y > 0px);
+
+    // Applying the inset after layout avoids a binding loop with wrapped content height.
+    init => { root.vertical-scrollbar-inset = root.show-y ? root.scrollbar-width : 0px; }
+    changed show-y => { root.vertical-scrollbar-inset = root.show-y ? root.scrollbar-width : 0px; }
+
+    min-width: 50px;
+    min-height: 50px;
+    preferred-width: 100%;
+    preferred-height: 100%;
+    horizontal-stretch: 1;
+    vertical-stretch: 1;
+
+    view := StandardScrollView {
+        width: parent.width;
+        height: parent.height;
+        vertical-scrollbar-policy: always-off;
+        horizontal-scrollbar-policy: always-off;
+        @children
+    }
+
+    vertical := ThemedScrollBar {
+        p: root.p;
+        visible: root.show-y;
+        x: root.width - self.width;
+        y: 0px;
+        width: root.scrollbar-width;
+        height: root.height - (root.show-x ? root.scrollbar-width : 0px);
+        maximum: root.maximum-y;
+        page-size: root.visible-height;
+        value <=> root.content-y;
+        scrolled => { root.scrolled(); }
+    }
+
+    horizontal := ThemedScrollBar {
+        p: root.p;
+        visible: root.show-x;
+        x: 0px;
+        y: root.height - self.height;
+        width: root.width - (root.show-y ? root.scrollbar-width : 0px);
+        height: root.scrollbar-width;
+        horizontal: true;
+        maximum: root.maximum-x;
+        page-size: root.visible-width;
+        value <=> root.content-x;
+        scrolled => { root.scrolled(); }
+    }
+}

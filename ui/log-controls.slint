@@ -1,0 +1,210 @@
+import { Palette } from "palette.slint";
+import { ScrollView } from "scroll-view.slint";
+
+export component TextEdit inherits Rectangle {
+    in property <Palette> p;
+    in property <string> text;
+    in property <bool> read-only <=> input.read-only;
+    in property <TextWrap> wrap <=> input.wrap;
+    in property <length> font-size <=> input.font-size;
+    in property <string> font-family <=> input.font-family;
+    out property <bool> has-selection: input.has-selection;
+
+    accessible-role: text-input;
+    accessible-value: root.text;
+    accessible-read-only: root.read-only;
+    accessible-action-set-selection-offsets(anchor, focus) => { input.set-selection-offsets(anchor, focus); }
+    forward-focus: input;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: input.has-focus ? root.p.accent : transparent;
+
+    ContextMenuArea {
+        scroll := ScrollView {
+            p: root.p;
+            x: 12px;
+            y: 12px;
+            width: parent.width - 24px;
+            height: parent.height - 24px;
+            content-width: root.wrap == TextWrap.no-wrap ? max(self.visible-width, input.preferred-width + self.vertical-scrollbar-inset) : self.visible-width;
+            content-height: max(self.visible-height, input.preferred-height);
+
+            input := TextInput {
+                x: 0px;
+                y: 0px;
+                width: parent.width - scroll.vertical-scrollbar-inset;
+                height: max(parent.visible-height, self.preferred-height);
+                text: root.text;
+                single-line: false;
+                color: root.p.text;
+                selection-background-color: root.p.accent;
+                selection-foreground-color: root.p.background;
+                page-height: scroll.visible-height;
+                accessible-role: none;
+
+                cursor-position-changed(position) => {
+                    if position.x + scroll.content-x < 0px {
+                        scroll.content-x = -position.x;
+                    } else if position.x + scroll.content-x > scroll.visible-width - scroll.vertical-scrollbar-inset {
+                        scroll.content-x = scroll.visible-width - scroll.vertical-scrollbar-inset - position.x;
+                    }
+                    if position.y + scroll.content-y < 0px {
+                        scroll.content-y = -position.y;
+                    } else if position.y + scroll.content-y > scroll.visible-height - 20px {
+                        scroll.content-y = max(scroll.visible-height - scroll.content-height, scroll.visible-height - position.y - 20px);
+                    }
+                }
+            }
+        }
+
+        Menu {
+            MenuItem { title: @tr("Copy"); enabled: input.has-selection; activated => { input.copy(); } }
+            MenuItem { title: @tr("Select all"); enabled: !root.text.is-empty; activated => { input.select-all(); } }
+        }
+    }
+}
+
+export component ComboBox inherits Rectangle {
+    in property <Palette> p;
+    in property <[string]> model;
+    in-out property <int> current-index: 0;
+    callback selected(string);
+
+    private property <bool> popup-open: false;
+    private property <length> item-height: 40px;
+    private property <int> visible-items: min(6, model.length);
+    private property <length> popup-offset;
+
+    function select(index: int) {
+        if index >= 0 && index < root.model.length {
+            root.current-index = index;
+            if root.popup-open {
+                root.popup-offset = min(-max(0, index - root.visible-items + 1) * root.item-height, max(-index * root.item-height, root.popup-offset));
+            }
+            root.selected(root.model[index]);
+        }
+    }
+
+    function open-popup() {
+        if root.model.length > 0 {
+            root.popup-offset = -max(0, root.current-index - root.visible-items + 1) * root.item-height;
+            popup.show();
+            root.popup-open = true;
+        }
+    }
+
+    function close-popup() {
+        root.popup-open = false;
+        popup.close();
+    }
+
+    min-width: 160px;
+    min-height: 32px;
+    horizontal-stretch: 1;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: focus.has-focus ? p.accent : p.border;
+    background: hit.has-hover ? p.track : p.card;
+
+    accessible-role: combobox;
+    accessible-value: root.model[root.current-index];
+    accessible-expandable: true;
+    accessible-expanded: root.popup-open;
+    accessible-action-expand => { root.open-popup(); }
+    forward-focus: focus;
+
+    HorizontalLayout {
+        padding-left: 11px;
+        padding-right: 11px;
+        spacing: 8px;
+        Text { text: root.model[root.current-index]; color: root.p.text; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+        Text { text: "▾"; color: root.p.muted; vertical-alignment: center; }
+    }
+
+    focus := FocusScope {
+        changed has-focus => { if self.has-focus { root.popup-open = false; } }
+        key-pressed(event) => {
+            if event.text == Key.UpArrow {
+                root.select(max(0, root.current-index - 1));
+                return accept;
+            } else if event.text == Key.DownArrow {
+                root.select(min(root.model.length - 1, root.current-index + 1));
+                return accept;
+            } else if event.text == Key.Return || event.text == Key.Space {
+                root.open-popup();
+                return accept;
+            }
+            reject
+        }
+
+        hit := TouchArea {
+            clicked => { focus.focus(); root.open-popup(); }
+            scroll-event(event) => {
+                if focus.has-focus && root.model.length > 0 && abs(event.delta-y) > 2px {
+                    root.select((root.current-index + (event.delta-y < 0px ? 1 : -1)).clamp(0, root.model.length - 1));
+                    return accept;
+                }
+                reject
+            }
+        }
+    }
+
+    popup := PopupWindow {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.visible-items * root.item-height + 8px;
+        close-policy: close-on-click-outside;
+        forward-focus: popup-focus;
+
+        popup-focus := FocusScope {
+            focus-changed-event => { root.popup-open = self.has-focus; }
+            key-pressed(event) => {
+                if event.text == Key.UpArrow {
+                    root.select(max(0, root.current-index - 1));
+                    return accept;
+                } else if event.text == Key.DownArrow {
+                    root.select(min(root.model.length - 1, root.current-index + 1));
+                    return accept;
+                } else if event.text == Key.Return || event.text == Key.Escape {
+                    root.close-popup();
+                    return accept;
+                }
+                reject
+            }
+
+            Rectangle {
+                background: root.p.panel;
+                border-radius: 6px;
+                border-width: 1px;
+                border-color: root.p.border;
+
+                dropdown-scroll := ScrollView {
+                    p: root.p;
+                    content-width: self.width;
+                    content-height: root.model.length * root.item-height + 8px;
+                    content-y <=> root.popup-offset;
+
+                    VerticalLayout {
+                        padding: 4px;
+                        padding-right: 4px + dropdown-scroll.vertical-scrollbar-inset;
+                        spacing: 0px;
+                        for item[index] in root.model: Rectangle {
+                            height: root.item-height;
+                            border-radius: 4px;
+                            background: root.current-index == index ? root.p.accent.with-alpha(0.18) : item-hit.has-hover ? root.p.track : transparent;
+                            accessible-role: list-item;
+                            accessible-label: item;
+                            accessible-item-selectable: true;
+                            accessible-item-selected: root.current-index == index;
+                            accessible-item-index: index;
+                            accessible-action-default => { root.select(index); root.close-popup(); }
+                            Text { x: 9px; width: parent.width - 18px; text: item; color: root.p.text; vertical-alignment: center; overflow: elide; }
+                            item-hit := TouchArea { clicked => { root.select(index); root.close-popup(); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

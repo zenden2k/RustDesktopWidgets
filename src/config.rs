@@ -1,23 +1,7 @@
+use crate::localization::Language;
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::{fs, path::PathBuf};
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Language {
-    English,
-    #[default]
-    Russian,
-}
-
-impl Language {
-    pub fn russian(self) -> bool {
-        self == Self::Russian
-    }
-    pub fn text(self, en: &'static str, ru: &'static str) -> &'static str {
-        if self.russian() { ru } else { en }
-    }
-}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -232,8 +216,8 @@ impl WidgetKind {
     }
     pub fn title(&self, lang: Language) -> &'static str {
         match self {
-            Self::System(_) => lang.text("System status", "Состояние системы"),
-            Self::Graph(_) => lang.text("System load", "График нагрузки"),
+            Self::System(_) => lang.text("System status"),
+            Self::Graph(_) => lang.text("System load"),
             Self::Keenetic(_) => "Keenetic",
         }
     }

@@ -24,6 +24,7 @@ windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Secur
 i-slint-backend-testing = { version = "=1.19.1", features = ["renderer-software"] }
 
 [build-dependencies]
+rspolib = "0.1.2"
 slint-build = "=1.19.1"
 
 [profile.release]

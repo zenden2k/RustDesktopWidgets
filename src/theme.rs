@@ -33,5 +33,10 @@ pub fn palette(theme: Theme) -> Palette {
         accent: colors[6],
         secondary: colors[7],
         track: colors[8],
+        scrollbar_thumb: if theme == Theme::Light {
+            color(0x768397)
+        } else {
+            colors[5]
+        },
     }
 }

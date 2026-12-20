@@ -1,8 +1,9 @@
 use crate::{
     MetricRow, WidgetWindow,
-    config::{GraphMetric, Language, Placement, WidgetConfig, WidgetKind},
+    config::{GraphMetric, Placement, WidgetConfig, WidgetKind},
     desktop_window::DesktopWindow,
     keenetic::{ConnectionConfig, ConnectionState, KeeneticMonitor},
+    localization::Language,
     telemetry::{Sample, Snapshot},
 };
 use anyhow::Result;
@@ -22,10 +23,10 @@ fn percent(value: Option<f32>) -> SharedString {
 // Traffic samples and saved scale settings are expressed in Mbps.
 fn speed_unit(mbps: f32, lang: Language) -> (f32, &'static str) {
     match mbps {
-        v if v >= 1000.0 => (1000.0, lang.text("Gbps", "Гбит/с")),
-        v if v >= 1.0 => (1.0, lang.text("Mbps", "Мбит/с")),
-        v if v >= 0.001 => (0.001, lang.text("kbps", "кбит/с")),
-        _ => (0.000001, lang.text("bps", "бит/с")),
+        v if v >= 1000.0 => (1000.0, lang.text("Gbps")),
+        v if v >= 1.0 => (1.0, lang.text("Mbps")),
+        v if v >= 0.001 => (0.001, lang.text("kbps")),
+        _ => (0.000001, lang.text("bps")),
     }
 }
 fn speed(value: Option<f32>, lang: Language) -> SharedString {
@@ -103,7 +104,6 @@ impl WidgetInstance {
             return Ok(());
         }
         self.window.set_p(palette.clone());
-        self.window.set_ru(lang.russian());
         self.window.set_kind(kind.index());
         self.window.set_heading(config.display_name(lang).into());
         match kind {
@@ -124,9 +124,10 @@ impl WidgetInstance {
                         for disk in &sample.disks {
                             let used = disk.used as f64 / disk.total as f64 * 100.0;
                             let detail = format!(
-                                "{:.0}/{:.0} GB",
+                                "{:.0}/{:.0} {}",
                                 disk.used as f64 / 1e9,
-                                disk.total as f64 / 1e9
+                                disk.total as f64 / 1e9,
+                                lang.text("GB")
                             );
                             metrics.push(metric(&disk.name, Some(used as f32), &detail));
                         }
@@ -134,22 +135,17 @@ impl WidgetInstance {
                     self.window
                         .set_card_height((80 + metrics.len() as i32 * 51).max(108));
                     self.window.set_metrics(model(metrics));
-                    self.window.set_condition(
-                        lang.text("No metrics available", "Нет доступных показателей")
-                            .into(),
-                    );
-                    self.window.set_subheading(
-                        lang.text("CPU · GPU · Storage", "CPU · GPU · Диски").into(),
-                    );
+                    self.window
+                        .set_condition(lang.text("No metrics available").into());
+                    self.window
+                        .set_subheading(lang.text("CPU · GPU · Storage").into());
                     self.refreshed = Some(Instant::now());
                 }
             }
             WidgetKind::Graph(c) => {
                 self.window.set_card_height(288);
-                self.window.set_subheading(
-                    lang.text("Live system activity", "Нагрузка в реальном времени")
-                        .into(),
-                );
+                self.window
+                    .set_subheading(lang.text("Live system activity").into());
                 let (primary, secondary, name, second): (
                     fn(&Sample) -> Option<f32>,
                     Option<fn(&Sample) -> Option<f32>>,
@@ -159,12 +155,9 @@ impl WidgetInstance {
                     GraphMetric::Cpu => (|s| s.cpu, None, "CPU", ""),
                     GraphMetric::Gpu => (|s| s.gpu, None, "GPU", ""),
                     GraphMetric::Both => (|s| s.cpu, Some(|s| s.gpu), "CPU", "GPU"),
-                    GraphMetric::Disk => (
-                        |s| s.disk_activity,
-                        None,
-                        lang.text("Disk activity", "Активность диска"),
-                        "",
-                    ),
+                    GraphMetric::Disk => {
+                        (|s| s.disk_activity, None, lang.text("Disk activity"), "")
+                    }
                 };
                 let history: Vec<_> = sample
                     .history
@@ -194,9 +187,9 @@ impl WidgetInstance {
                 self.set_scale(100.0, c.history_seconds, "%", lang);
                 self.window.set_condition(
                     if primary(&sample.current).is_some() {
-                        lang.text("Live", "В реальном времени")
+                        lang.text("Live")
                     } else {
-                        lang.text("Waiting for measurements", "Ожидание измерений")
+                        lang.text("Waiting for measurements")
                     }
                     .into(),
                 );
@@ -240,17 +233,17 @@ impl WidgetInstance {
                     true,
                 ));
                 self.window
-                    .set_primary_label(lang.text("↓ Download", "↓ Загрузка").into());
+                    .set_primary_label(lang.text("↓ Download").into());
                 self.window
                     .set_primary_value(speed(data.current.map(|s| s.down), lang));
                 self.window
-                    .set_secondary_label(lang.text("↑ Upload", "↑ Отдача").into());
+                    .set_secondary_label(lang.text("↑ Upload").into());
                 self.window
                     .set_secondary_value(speed(data.current.map(|s| s.up), lang));
                 let (divisor, unit) = speed_unit(scale, lang);
                 self.set_scale(scale / divisor, c.history_seconds, unit, lang);
                 self.window
-                    .set_condition(connection_label(data.state, lang).into());
+                    .set_condition(lang.text(connection_message(data.state)).into());
                 self.status = Some(data.state);
             }
         }
@@ -300,7 +293,7 @@ impl WidgetInstance {
                 .collect(),
         ));
         self.window
-            .set_time_label(format!("−{seconds} {}", lang.text("s", "с")).into());
+            .set_time_label(format!("−{seconds} {}", lang.text("s")).into());
         self.window.set_unit_label(unit.into());
     }
 }
@@ -310,19 +303,14 @@ impl Drop for WidgetInstance {
     }
 }
 
-pub fn connection_label(status: ConnectionState, lang: Language) -> &'static str {
+pub fn connection_message(status: ConnectionState) -> &'static str {
     match status {
-        ConnectionState::Unconfigured => {
-            lang.text("Configure connection in Settings", "Настройте подключение")
-        }
-        ConnectionState::Connecting => lang.text("Connecting…", "Подключение…"),
-        ConnectionState::Connected => lang.text("Connected", "Подключено"),
-        ConnectionState::Unreachable => lang.text("Router unavailable", "Роутер недоступен"),
-        ConnectionState::AuthFailed => lang.text("Authentication failed", "Ошибка авторизации"),
-        ConnectionState::InvalidResponse => lang.text(
-            "Invalid interface or response",
-            "Неверный интерфейс или ответ",
-        ),
+        ConnectionState::Unconfigured => "Configure connection in Settings",
+        ConnectionState::Connecting => "Connecting…",
+        ConnectionState::Connected => "Connected",
+        ConnectionState::Unreachable => "Router unavailable",
+        ConnectionState::AuthFailed => "Authentication failed",
+        ConnectionState::InvalidResponse => "Invalid interface or response",
     }
 }
 fn nice_scale(max: f32) -> f32 {

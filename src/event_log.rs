@@ -1,4 +1,4 @@
-use crate::config::Language;
+use crate::localization::Language;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{HashMap, VecDeque},
@@ -52,14 +52,30 @@ impl EventLog {
         }
         log
     }
-    pub fn push(&mut self, id: u64, error: bool, en: impl Into<String>, ru: impl Into<String>) {
+    pub fn push(&mut self, id: u64, error: bool, message: &'static str) {
+        self.push_translated(
+            id,
+            error,
+            Language::English.text(message).into(),
+            Language::Russian.text(message).into(),
+        );
+    }
+    pub fn push_with_detail(&mut self, id: u64, error: bool, message: &'static str, detail: &str) {
+        self.push_translated(
+            id,
+            error,
+            format!("{}: {detail}", Language::English.text(message)),
+            format!("{}: {detail}", Language::Russian.text(message)),
+        );
+    }
+    fn push_translated(&mut self, id: u64, error: bool, english: String, russian: String) {
         let time = chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
         let entry = Entry {
             id,
             time,
             error,
-            english: en.into(),
-            russian: ru.into(),
+            english,
+            russian,
             names: (
                 self.name(id, Language::English),
                 self.name(id, Language::Russian),
@@ -89,7 +105,7 @@ impl EventLog {
     }
     pub fn name(&self, id: u64, lang: Language) -> String {
         if id == 0 {
-            return lang.text("Application", "Приложение").into();
+            return lang.text("Application").into();
         }
         self.names.get(&id).map_or_else(
             || format!("#{id}"),

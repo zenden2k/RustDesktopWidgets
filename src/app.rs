@@ -1,8 +1,9 @@
 use crate::{
     LogRow, LogWindow, SettingsWindow, WidgetListItem,
-    config::{Anchor, Config, ConfigStore, GraphMetric, Language, SystemTheme, Theme, WidgetKind},
+    config::{Anchor, Config, ConfigStore, GraphMetric, SystemTheme, Theme, WidgetKind},
     event_log::EventLog,
     keenetic::{self, ConnectionState},
+    localization::Language,
     platform,
     telemetry::Monitor,
     theme,
@@ -40,6 +41,7 @@ impl App {
         let system_theme = platform::system_theme().unwrap_or_default();
         let migrated_theme = config.migrate_theme(system_theme);
         let settings = SettingsWindow::new()?;
+        slint::select_bundled_translation(config.language.locale())?;
         let log_window = LogWindow::new()?;
         let font = platform::default_font_family();
         settings.set_ui_font(font.into());
@@ -64,25 +66,16 @@ impl App {
             filter: None,
             displayed_log_revision: 0,
         };
-        app.log
-            .push(0, false, "Application started", "Приложение запущено");
+        app.log.push(0, false, "Application started");
         if let Some(e) = load_error {
-            app.log.push(
-                0,
-                true,
-                format!("Could not load configuration: {e}"),
-                format!("Не удалось загрузить настройки: {e}"),
-            );
+            app.log
+                .push_with_detail(0, true, "Could not load configuration", &e);
         }
         app.sync_settings(true);
         app.reconcile(true);
         if first_launch || migrated_theme {
             if app.store.save(&app.config).is_err() {
-                app.error(
-                    0,
-                    "Could not save settings",
-                    "Не удалось сохранить настройки",
-                );
+                app.error(0, "Could not save settings");
             }
             if first_launch && !background {
                 app.settings.show()?;
@@ -105,13 +98,13 @@ impl App {
             a.config.add_widget(i);
             a.selected = Some(a.config.widgets.len() - 1);
             let id = a.config.widgets.last().unwrap().id;
-            a.log.push(id, false, "Widget created", "Виджет создан");
+            a.log.push(id, false, "Widget created");
             a.changed(true);
         });
         callback!(settings, on_remove, () |a: &mut App| {
             if let Some(index) = a.selected {
                 let w = a.config.widgets.remove(index);
-                a.log.push(w.id, false, "Widget removed", "Виджет удалён");
+                a.log.push(w.id, false, "Widget removed");
                 a.selected = if a.config.widgets.is_empty() {
                     None
                 } else {
@@ -190,11 +183,14 @@ impl App {
     fn change_int(&mut self, key: &str, value: i32) {
         match key {
             "language" => {
-                self.config.language = if value == 0 {
-                    Language::English
-                } else {
-                    Language::Russian
+                let Some(&language) = Language::ALL.get(value as usize) else {
+                    return;
+                };
+                if slint::select_bundled_translation(language.locale()).is_err() {
+                    self.error(0, "Could not switch language");
+                    return;
                 }
+                self.config.language = language;
             }
             "theme-light" | "theme-dark" => {
                 if let Some(theme) = Theme::ALL.get(value as usize) {
@@ -244,8 +240,7 @@ impl App {
                     }
                     _ => return,
                 }
-                self.log
-                    .push(id, false, "Parameters updated", "Параметры изменены");
+                self.log.push(id, false, "Parameters updated");
             }
         }
         self.changed(false);
@@ -255,11 +250,7 @@ impl App {
             match platform::set_autostart(value) {
                 Ok(()) => self.config.autostart = value,
                 Err(_) => {
-                    self.error(
-                        0,
-                        "Could not change Windows startup",
-                        "Не удалось изменить автозапуск Windows",
-                    );
+                    self.error(0, "Could not change Windows startup");
                     self.sync_settings(false);
                     return;
                 }
@@ -279,18 +270,16 @@ impl App {
                     "disks" => c.disks = value,
                     _ => return,
                 }
-                self.log
-                    .push(id, false, "Metrics updated", "Показатели изменены");
+                self.log.push(id, false, "Metrics updated");
             }
         }
         self.changed(false);
     }
     fn log_enable(&mut self, id: u64, value: bool) {
         if value {
-            self.log.push(id, false, "Widget enabled", "Виджет включён");
+            self.log.push(id, false, "Widget enabled");
         } else {
-            self.log
-                .push(id, false, "Widget disabled", "Виджет выключен");
+            self.log.push(id, false, "Widget disabled");
         }
     }
     fn apply_router(
@@ -302,19 +291,11 @@ impl App {
     ) {
         let id = self.selected_id();
         let Ok(url) = keenetic::validate_url(url.as_str()) else {
-            self.error(
-                id,
-                "Enter a valid HTTP(S) router URL",
-                "Введите корректный HTTP(S) адрес роутера",
-            );
+            self.error(id, "Enter a valid HTTP(S) router URL");
             return;
         };
         let Ok(encrypted) = platform::protect_password(password.as_str()) else {
-            self.error(
-                id,
-                "Could not protect the password",
-                "Не удалось защитить пароль",
-            );
+            self.error(id, "Could not protect the password");
             return;
         };
         let Some(WidgetKind::Keenetic(c)) = self.selected_kind() else {
@@ -324,32 +305,20 @@ impl App {
         c.login = login.trim().into();
         c.interface = interface.trim().into();
         c.encrypted_password = encrypted;
-        self.log.push(
-            id,
-            false,
-            "Router parameters applied",
-            "Параметры роутера применены",
-        );
+        self.log.push(id, false, "Router parameters applied");
         self.changed(true);
     }
-    fn error(&mut self, id: u64, english: &str, russian: &str) {
-        self.log.push(id, true, english, russian);
-        self.settings.set_status(if self.config.language.russian() {
-            russian.into()
-        } else {
-            english.into()
-        });
+    fn error(&mut self, id: u64, message: &'static str) {
+        self.log.push(id, true, message);
+        self.settings
+            .set_status(self.config.language.text(message).into());
         self.sync_log();
     }
     fn changed(&mut self, reset_fields: bool) {
         self.config.sanitize();
         self.settings.set_status("".into());
         if self.store.save(&self.config).is_err() {
-            self.error(
-                0,
-                "Could not save settings",
-                "Не удалось сохранить настройки",
-            );
+            self.error(0, "Could not save settings");
         }
         self.sync_settings(reset_fields);
         self.reconcile(true);
@@ -358,11 +327,11 @@ impl App {
     fn sync_settings(&mut self, reset_fields: bool) {
         let c = &self.config;
         let lang = c.language;
-        let language_changed = self.settings.get_ru() != lang.russian();
+        let language_changed = self.settings.get_language() != lang.index();
         let active_theme = c.themes.get(self.system_theme);
         let p = theme::palette(active_theme);
         self.settings.set_p(p.clone());
-        self.settings.set_ru(lang.russian());
+        self.settings.set_language(lang.index());
         self.settings.set_theme(active_theme.index());
         self.settings.set_light_theme(c.themes.light.index());
         self.settings.set_dark_theme(c.themes.dark.index());
@@ -371,7 +340,6 @@ impl App {
         self.settings.set_autostart(c.autostart);
         self.log_window.set_p(p);
         self.log_window.set_theme(active_theme.index());
-        self.log_window.set_ru(lang.russian());
         self.tray.set_language(lang);
         let rows = c
             .widgets
@@ -379,7 +347,7 @@ impl App {
             .map(|w| {
                 let detail = match &w.kind {
                     WidgetKind::Keenetic(k) => k.interface.clone(),
-                    _ => lang.text("Desktop widget", "Виджет рабочего стола").into(),
+                    _ => lang.text("Desktop widget").into(),
                 };
                 self.log.names.insert(
                     w.id,
@@ -452,16 +420,10 @@ impl App {
                 match WidgetInstance::new() {
                     Ok(instance) => {
                         self.instances.insert(w.id, instance);
-                        self.log
-                            .push(w.id, false, "Widget initialized", "Виджет инициализирован");
+                        self.log.push(w.id, false, "Widget initialized");
                     }
                     Err(_) => {
-                        self.log.push(
-                            w.id,
-                            true,
-                            "Could not create widget window",
-                            "Не удалось создать окно виджета",
-                        );
+                        self.log.push(w.id, true, "Could not create widget window");
                         continue;
                     }
                 }
@@ -474,12 +436,7 @@ impl App {
                 .update(w, c.language, &palette, &data, force)
                 .is_err()
             {
-                self.log.push(
-                    w.id,
-                    true,
-                    "Widget update failed",
-                    "Ошибка обновления виджета",
-                );
+                self.log.push(w.id, true, "Widget update failed");
             }
             if let Some(status) = instance.status.filter(|s| Some(*s) != previous) {
                 let is_error = matches!(
@@ -488,12 +445,8 @@ impl App {
                         | ConnectionState::Unreachable
                         | ConnectionState::InvalidResponse
                 );
-                self.log.push(
-                    w.id,
-                    is_error,
-                    widgets::connection_label(status, Language::English),
-                    widgets::connection_label(status, Language::Russian),
-                );
+                self.log
+                    .push(w.id, is_error, widgets::connection_message(status));
             }
         }
     }
@@ -514,7 +467,7 @@ impl App {
                 .iter()
                 .map(|id| {
                     if *id == u64::MAX {
-                        lang.text("All widgets", "Все виджеты").into()
+                        lang.text("All widgets").into()
                     } else {
                         self.log.name(*id, lang).into()
                     }
@@ -526,25 +479,37 @@ impl App {
                 .and_then(|id| self.filter_ids.iter().position(|v| *v == id))
                 .unwrap_or(0) as i32,
         );
-        self.log_window.set_entries(model(
-            self.log
-                .entries
-                .iter()
-                .rev()
-                .filter(|e| self.filter.is_none_or(|id| e.id == id))
-                .map(|e| LogRow {
-                    time: e.time.as_str().into(),
-                    widget: self.log.name(e.id, lang).into(),
-                    level: if e.error { "ERROR" } else { "INFO" }.into(),
-                    message: if lang.russian() {
-                        e.russian.as_str()
-                    } else {
-                        e.english.as_str()
-                    }
-                    .into(),
+        let rows: Vec<LogRow> = self
+            .log
+            .entries
+            .iter()
+            .rev()
+            .filter(|e| self.filter.is_none_or(|id| e.id == id))
+            .map(|e| LogRow {
+                time: e.time.as_str().into(),
+                widget: self.log.name(e.id, lang).into(),
+                level: if e.error { "ERROR" } else { "INFO" }.into(),
+                message: if lang.russian() {
+                    e.russian.as_str()
+                } else {
+                    e.english.as_str()
+                }
+                .into(),
+            })
+            .collect();
+        self.log_window.set_log_text(
+            rows.iter()
+                .map(|row| {
+                    format!(
+                        "{}  {}  {}\n{}",
+                        row.time, row.level, row.widget, row.message
+                    )
                 })
-                .collect(),
-        ));
+                .collect::<Vec<_>>()
+                .join("\n\n")
+                .into(),
+        );
+        self.log_window.set_entries(model(rows));
     }
     fn collect_widget_positions(&mut self) {
         let mut changed = false;
@@ -555,8 +520,7 @@ impl App {
             if let Some(placement) = instance.take_placement(widget.kind.placement()) {
                 if placement != widget.kind.placement() {
                     *widget.kind.placement_mut() = placement;
-                    self.log
-                        .push(widget.id, false, "Widget moved", "Виджет перемещён");
+                    self.log.push(widget.id, false, "Widget moved");
                     changed = true;
                 }
             }
@@ -578,7 +542,9 @@ impl App {
             self.sync_settings(false);
         }
         self.reconcile(changed);
-        if self.log_window.window().is_visible() && self.displayed_log_revision != self.log.revision
+        if self.log_window.window().is_visible()
+            && self.displayed_log_revision != self.log.revision
+            && !self.log_window.get_has_selection()
         {
             self.sync_log();
         }

@@ -1,4 +1,4 @@
-use crate::config::Language;
+use crate::localization::Language;
 use anyhow::Result;
 use tray_icon::{
     Icon, TrayIcon, TrayIconBuilder,
@@ -39,9 +39,9 @@ impl Tray {
         Ok(tray)
     }
     pub fn set_language(&self, lang: Language) {
-        self.settings.set_text(lang.text("Settings", "Настройки"));
-        self.log.set_text(lang.text("Event log", "Журнал событий"));
-        self.quit.set_text(lang.text("Quit", "Выход"));
+        self.settings.set_text(lang.text("Settings"));
+        self.log.set_text(lang.text("Event log"));
+        self.quit.set_text(lang.text("Quit"));
     }
     pub fn actions(&self) -> Vec<TrayAction> {
         MenuEvent::receiver()
