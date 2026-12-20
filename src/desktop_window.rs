@@ -614,6 +614,37 @@ mod tests {
             .unwrap();
     }
     #[test]
+    fn snapping_after_drag_places_widget_in_the_selected_corner() {
+        let work = RECT {
+            left: 0,
+            top: 0,
+            right: 2048,
+            bottom: 1104,
+        };
+        let dragged = Placement {
+            anchor: Anchor::TopRight,
+            offset_x: 1691,
+            offset_y: 454,
+            transparency: 10,
+            monitor: Some("DISPLAY1".into()),
+        };
+        for (anchor, expected) in [
+            (Anchor::TopRight, (1676, 24)),
+            (Anchor::TopLeft, (24, 24)),
+            (Anchor::BottomRight, (1676, 764)),
+            (Anchor::BottomLeft, (24, 764)),
+        ] {
+            let mut placement = dragged.clone();
+            placement.snap_to(anchor);
+            assert_eq!(
+                placement_position(&placement, 348, 316, work, 1.0),
+                expected
+            );
+            assert_eq!(placement.transparency, 10);
+            assert_eq!(placement.monitor.as_deref(), Some("DISPLAY1"));
+        }
+    }
+    #[test]
     fn dragged_position_round_trips_for_each_anchor_on_secondary_monitor() {
         let rect = RECT {
             left: -1400,

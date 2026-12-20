@@ -203,6 +203,10 @@ impl App {
                 }
             }
             _ => {
+                if matches!(key, "anchor" | "x" | "y") {
+                    // Save any just-finished drag before applying the new position.
+                    self.collect_widget_positions();
+                }
                 let id = self.selected_id();
                 let Some(kind) = self.selected_kind() else {
                     return;
@@ -210,7 +214,7 @@ impl App {
                 match key {
                     "anchor" => {
                         if let Some(anchor) = Anchor::ALL.get(value as usize) {
-                            kind.placement_mut().anchor = *anchor;
+                            kind.placement_mut().snap_to(*anchor);
                         }
                     }
                     "x" => kind.placement_mut().offset_x = value,
@@ -486,7 +490,7 @@ impl App {
             .rev()
             .filter(|e| self.filter.is_none_or(|id| e.id == id))
             .map(|e| LogRow {
-                time: e.time.as_str().into(),
+                time: e.localized_time(lang).into(),
                 widget: self.log.name(e.id, lang).into(),
                 level: if e.error { "ERROR" } else { "INFO" }.into(),
                 message: if lang.russian() {

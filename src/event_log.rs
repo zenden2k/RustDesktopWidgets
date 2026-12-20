@@ -8,6 +8,7 @@ use std::{
 };
 
 const MAX_ENTRIES: usize = 2000;
+const TIMESTAMP_FORMAT: &str = "%Y-%m-%d %H:%M:%S";
 
 #[derive(Serialize, Deserialize)]
 pub struct Entry {
@@ -17,6 +18,14 @@ pub struct Entry {
     pub english: String,
     pub russian: String,
     names: (String, String),
+}
+
+impl Entry {
+    pub fn localized_time(&self, language: Language) -> String {
+        chrono::NaiveDateTime::parse_from_str(&self.time, TIMESTAMP_FORMAT)
+            .map(|time| language.format_datetime(time))
+            .unwrap_or_else(|_| self.time.clone())
+    }
 }
 
 /// The UI uses a bounded cache of the most recent events. The same events are
@@ -69,7 +78,7 @@ impl EventLog {
         );
     }
     fn push_translated(&mut self, id: u64, error: bool, english: String, russian: String) {
-        let time = chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
+        let time = chrono::Local::now().format(TIMESTAMP_FORMAT).to_string();
         let entry = Entry {
             id,
             time,
@@ -143,5 +152,28 @@ impl EventLog {
         if result.is_ok() {
             self.since_compact = 0;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn saved_timestamp_is_formatted_in_the_selected_language() {
+        let entry: Entry = serde_json::from_str(
+            r#"{"id":0,"time":"2026-12-20 15:04:05","error":false,"english":"Event","russian":"Событие","names":["Application","Приложение"]}"#,
+        )
+        .unwrap();
+
+        assert_eq!(
+            entry.localized_time(Language::Russian),
+            "20.12.2026 15:04:05"
+        );
+        assert_eq!(
+            entry.localized_time(Language::English),
+            "12/20/2026 03:04:05 PM"
+        );
+        assert_eq!(entry.time, "2026-12-20 15:04:05");
     }
 }

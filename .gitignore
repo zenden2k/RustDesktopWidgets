@@ -4,6 +4,7 @@
 # IDE and local workspace settings
 /.vs/
 /.idea/
+/.openidea/
 /.vscode/
 *.suo
 *.user

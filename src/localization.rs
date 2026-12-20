@@ -26,6 +26,14 @@ impl Language {
         self == Self::Russian
     }
 
+    pub fn format_datetime(self, time: chrono::NaiveDateTime) -> String {
+        let format = match self {
+            Self::English => "%m/%d/%Y %I:%M:%S %p",
+            Self::Russian => "%d.%m.%Y %H:%M:%S",
+        };
+        time.format(format).to_string()
+    }
+
     /// Explicit-language lookup for text rendered in Rust, independent of the UI locale.
     pub fn text(self, source: &'static str) -> &'static str {
         match self {

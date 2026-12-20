@@ -133,3 +133,9 @@ export component ScrollView {
         scrolled => { root.scrolled(); }
     }
 }
+
+// Slint virtualizes repeated elements directly inside a component named ListView.
+export component ListView inherits ScrollView {
+    accessible-role: list;
+    accessible-orientation: Orientation.vertical;
+}

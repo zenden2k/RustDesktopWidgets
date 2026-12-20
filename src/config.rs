@@ -96,6 +96,15 @@ impl Default for Placement {
     }
 }
 
+impl Placement {
+    pub fn snap_to(&mut self, anchor: Anchor) {
+        let defaults = Self::default();
+        self.anchor = anchor;
+        self.offset_x = defaults.offset_x;
+        self.offset_y = defaults.offset_y;
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SystemWidgetConfig {

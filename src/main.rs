@@ -187,7 +187,7 @@ mod ui_tests {
         let log = LogWindow::new().unwrap();
         slint::select_bundled_translation("en").unwrap();
         log.set_entries(widgets::model(
-            (0..60)
+            (0..2000)
                 .map(|index| LogRow {
                     time: "12:00:00".into(),
                     widget: "Test widget".into(),
@@ -196,7 +196,7 @@ mod ui_tests {
                 })
                 .collect(),
         ));
-        log.set_log_text("12:00:00  INFO  Test widget\nEvent\n\n".repeat(60).into());
+        log.set_log_text("12:00:00  INFO  Test widget\nEvent\n\n".repeat(2000).into());
         log.window().set_size(LogicalSize::new(800.0, 560.0));
         log.show().unwrap();
 
@@ -209,13 +209,13 @@ mod ui_tests {
             let pixels = snapshot.as_slice();
             for color in [palette.track, palette.scrollbar_thumb] {
                 assert!(
-                    pixels.chunks_exact(width).skip(140).take(350).any(|row| {
+                    pixels.chunks_exact(width).skip(90).take(450).any(|row| {
                         row[width - 48..width - 10].iter().any(|pixel| {
                             (pixel.r, pixel.g, pixel.b)
                                 == (color.red(), color.green(), color.blue())
                         })
                     }),
-                    "Missing scrollbar color for {theme:?}"
+                    "Missing scrollbar color {color:?} for {theme:?}"
                 );
             }
         };
@@ -224,24 +224,45 @@ mod ui_tests {
             assert_palette(theme);
         }
 
+        let visible_indices = || {
+            let cards: Vec<_> = ElementHandle::find_by_element_type_name(&log, "LogCard")
+                .map(|card| card.accessible_item_index().unwrap())
+                .collect();
+            assert!(!cards.is_empty() && cards.len() < 20, "{cards:?}");
+            cards
+        };
+        assert_eq!(visible_indices()[0], 0);
         let first = ElementHandle::find_by_element_type_name(&log, "StyledText")
             .next()
             .unwrap();
-        let start_y = first.absolute_position().y;
         let position = first.absolute_position();
+        let start = LogicalPosition::new(position.x + 2.0, position.y + 6.0);
+        let end = LogicalPosition::new(position.x + 110.0, position.y + 6.0);
+        log.window().dispatch_event(WindowEvent::PointerPressed {
+            position: start,
+            button: PointerEventButton::Left,
+        });
+        log.window()
+            .dispatch_event(WindowEvent::PointerMoved { position: end });
+        log.window().dispatch_event(WindowEvent::PointerReleased {
+            position: end,
+            button: PointerEventButton::Left,
+        });
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(1));
+        assert!(log.get_has_selection());
         log.window().dispatch_event(WindowEvent::PointerScrolled {
             position: LogicalPosition::new(position.x + 30.0, position.y + 20.0),
             delta_x: 0.0,
             delta_y: -160.0,
         });
         i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(100));
-        assert!(first.absolute_position().y < start_y);
+        assert!(visible_indices()[0] > 0);
+        assert!(!log.get_has_selection());
 
         let bar = ElementHandle::find_by_element_type_name(&log, "ThemedScrollBar")
             .find(|bar| bar.size().width == 14.0 && bar.absolute_position().x > 760.0)
             .unwrap();
         let bar_position = bar.absolute_position();
-        let before_track_click = first.absolute_position().y;
         let bottom = LogicalPosition::new(
             bar_position.x + 7.0,
             bar_position.y + bar.size().height - 5.0,
@@ -254,8 +275,7 @@ mod ui_tests {
             position: bottom,
             button: PointerEventButton::Left,
         });
-        let after_track_click = first.absolute_position().y;
-        assert!(after_track_click < before_track_click);
+        assert_eq!(visible_indices().last(), Some(&1999));
 
         log.window().dispatch_event(WindowEvent::PointerPressed {
             position: bottom,
@@ -268,7 +288,8 @@ mod ui_tests {
             position: middle,
             button: PointerEventButton::Left,
         });
-        assert!(first.absolute_position().y > after_track_click);
+        let indices = visible_indices();
+        assert!(indices[0] > 0 && *indices.last().unwrap() < 1999);
 
         ElementHandle::find_by_accessible_label(&log, "Full text")
             .next()
@@ -287,7 +308,7 @@ mod ui_tests {
         slint::select_bundled_translation("en").unwrap();
         log.set_p(theme::palette(config::Theme::Light));
         log.window().set_size(LogicalSize::new(800.0, 560.0));
-        let set_entries = |count| {
+        let set_entries = |log: &LogWindow, count| {
             log.set_entries(widgets::model(
                 (0..count)
                     .map(|index| LogRow {
@@ -299,10 +320,32 @@ mod ui_tests {
                     .collect(),
             ));
             log.set_log_text("Event\n".repeat(count).into());
+        };
+        log.set_filters(widgets::model(vec![
+            "All widgets".into(),
+            "Test widget".into(),
+        ]));
+        log.set_selected(1);
+        set_entries(&log, 1);
+        let weak = log.as_weak();
+        log.on_filter(move |index| {
+            if let Some(log) = weak.upgrade() {
+                set_entries(&log, if index == 0 { 2000 } else { 1 });
+            }
+        });
+        log.show().unwrap();
+
+        let select_filter = |label| {
+            ElementHandle::find_by_element_type_name(&log, "ComboBox")
+                .next()
+                .unwrap()
+                .mock_single_click(PointerEventButton::Left);
+            ElementHandle::find_by_accessible_label(&log, label)
+                .next()
+                .unwrap()
+                .mock_single_click(PointerEventButton::Left);
             i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(1));
         };
-        set_entries(1);
-        log.show().unwrap();
 
         let card_width = || {
             ElementHandle::find_by_element_type_name(&log, "LogCard")
@@ -313,9 +356,12 @@ mod ui_tests {
         };
         let full_card_width = 800.0 - 2.0 * (18.0 + 8.0);
         assert_eq!(card_width(), full_card_width);
-        set_entries(60);
+        select_filter("All widgets");
+        assert_eq!(log.get_selected(), 0);
         assert_eq!(card_width(), full_card_width - 14.0);
-        set_entries(1);
+        assert!(ElementHandle::find_by_element_type_name(&log, "LogCard").count() < 20);
+        select_filter("Test widget");
+        assert_eq!(log.get_selected(), 1);
         assert_eq!(card_width(), full_card_width);
 
         ElementHandle::find_by_accessible_label(&log, "Full text")
@@ -331,9 +377,9 @@ mod ui_tests {
         };
         let full_input_width = 800.0 - 2.0 * (18.0 + 12.0);
         assert_eq!(input_width(), full_input_width);
-        set_entries(60);
+        select_filter("All widgets");
         assert_eq!(input_width(), full_input_width - 14.0);
-        set_entries(1);
+        select_filter("Test widget");
         assert_eq!(input_width(), full_input_width);
     }
 
@@ -418,7 +464,7 @@ mod ui_tests {
 
     #[cfg(debug_assertions)]
     #[test]
-    fn add_widget_button_centers_label_and_uses_palette_accent() {
+    fn add_widget_button_centers_icon_and_label_and_uses_palette_accent() {
         set_platform(Box::new(TestingBackend::new(TestingBackendOptions {
             mock_time: true,
             threading: false,
@@ -458,13 +504,20 @@ mod ui_tests {
                     .match_id("Action::action-label")
                     .find_first()
                     .unwrap();
+                let icon = button
+                    .query_descendants()
+                    .match_id("Action::action-icon")
+                    .find_first()
+                    .unwrap();
                 let position = button.absolute_position();
                 let size = button.size();
                 let text_position = text.absolute_position();
                 let text_size = text.size();
+                let icon_position = icon.absolute_position();
                 let center = position.x + size.width / 2.0;
-                let text_center = text_position.x + text_size.width / 2.0;
-                assert!((center - text_center).abs() <= 1.0);
+                let content_center = (icon_position.x + text_position.x + text_size.width) / 2.0;
+                assert!((center - content_center).abs() <= 1.0);
+                assert!((text_position.x - icon_position.x - icon.size().width - 7.0).abs() <= 1.0);
                 assert!(
                     (position.y + size.height / 2.0 - text_position.y - text_size.height / 2.0)
                         .abs()
@@ -474,17 +527,30 @@ mod ui_tests {
                 let snapshot = settings.window().take_snapshot().unwrap();
                 let accent = palette.accent;
                 let icon_area = position.x as usize + 1..text_position.x as usize;
-                assert!(
-                    snapshot
-                        .as_slice()
-                        .chunks_exact(snapshot.width() as usize)
-                        .skip(position.y as usize + 1)
-                        .take(size.height as usize - 2)
-                        .any(|row| row[icon_area.clone()].iter().any(|pixel| {
+                let icon_rows: Vec<_> = snapshot
+                    .as_slice()
+                    .chunks_exact(snapshot.width() as usize)
+                    .enumerate()
+                    .skip(position.y as usize + 1)
+                    .take(size.height as usize - 2)
+                    .filter(|(_, row)| {
+                        row[icon_area.clone()].iter().any(|pixel| {
                             (pixel.r, pixel.g, pixel.b)
                                 == (accent.red(), accent.green(), accent.blue())
-                        })),
+                        })
+                    })
+                    .map(|(y, _)| y)
+                    .collect();
+                assert!(
+                    !icon_rows.is_empty(),
                     "Missing plus icon color for {theme:?}"
+                );
+                let icon_center =
+                    (*icon_rows.first().unwrap() as f32 + *icon_rows.last().unwrap() as f32 + 1.0)
+                        / 2.0;
+                assert!(
+                    (icon_center - (position.y + size.height / 2.0)).abs() <= 1.0,
+                    "Plus icon is not vertically centered for {theme:?}"
                 );
             }
         }
