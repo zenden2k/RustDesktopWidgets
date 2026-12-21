@@ -689,6 +689,61 @@ mod ui_tests {
 
     #[cfg(debug_assertions)]
     #[test]
+    fn settings_reset_parameter_scroll_when_widget_changes() {
+        use slint::{LogicalPosition, platform::WindowEvent};
+
+        i_slint_backend_testing::init_no_event_loop();
+        let settings = SettingsWindow::new().unwrap();
+        slint::select_bundled_translation("en").unwrap();
+        settings.set_p(theme::palette(config::Theme::Light));
+        settings.set_selected(0);
+        settings.set_selected_id("1".into());
+        settings.set_kind(2);
+        settings.window().set_size(LogicalSize::new(920.0, 620.0));
+        settings.show().unwrap();
+        ElementHandle::find_by_element_type_name(&settings, "Action")
+            .find(|element| {
+                element
+                    .accessible_label()
+                    .is_some_and(|label| label == "Widgets")
+            })
+            .unwrap()
+            .mock_single_click(PointerEventButton::Left);
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(1));
+        let name_field = ElementHandle::find_by_element_type_name(&settings, "LineEdit")
+            .next()
+            .unwrap();
+        let field_position = || {
+            i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(100));
+            name_field.absolute_position()
+        };
+        let initial = field_position();
+        let scroll = || {
+            settings.window().dispatch_event(WindowEvent::PointerScrolled {
+                position: LogicalPosition::new(initial.x + 10.0, initial.y + 45.0),
+                delta_x: 0.0,
+                delta_y: -160.0,
+            });
+            assert!(field_position().y < initial.y);
+        };
+
+        scroll();
+        let scrolled_y = field_position().y;
+        settings.set_selected_id("1".into());
+        settings.set_widget_name("Renamed".into());
+        assert_eq!(field_position().y, scrolled_y);
+
+        settings.set_selected(1);
+        settings.set_selected_id("2".into());
+        assert_eq!(field_position().y, initial.y);
+
+        scroll();
+        settings.set_selected_id("3".into()); // Removal can replace a widget at the same index.
+        assert_eq!(field_position().y, initial.y);
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
     fn transparency_field_follows_selected_widget_after_editing() {
         i_slint_backend_testing::init_no_event_loop();
         let settings = SettingsWindow::new().unwrap();

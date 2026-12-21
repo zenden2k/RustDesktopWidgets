@@ -144,7 +144,7 @@ component Switch inherits Rectangle {
     width: 42px; height: 24px;
     border-radius: 12px; background: checked ? p.accent : p.track;
     border-width: 1px; border-color: checked ? p.accent : p.border;
-    Rectangle { width: 16px; height: 16px; border-radius: 8px; x: checked ? 23px : 3px; y: 4px; background: checked ? #ffffff : p.muted; animate x { duration: 120ms; } }
+    thumb := Rectangle { width: 16px; height: 16px; border-radius: 8px; x: checked ? 23px : 3px; y: 4px; background: checked ? #ffffff : p.muted; animate x { duration: 120ms; } }
     TouchArea { clicked => { root.changed(!root.checked); } mouse-cursor: pointer; }
 }
 component SectionTitle inherits Text { in property <Palette> p; color: p.text; font-size: 16px; font-weight: 600; }
@@ -177,6 +177,7 @@ export component SettingsWindow inherits Window {
     in property <bool> autostart;
     in property <[WidgetListItem]> widgets;
     in property <int> selected: -1;
+    in property <string> selected-id;
     in property <int> kind: -1;
     in property <bool> enabled;
     in property <int> anchor;
@@ -304,6 +305,8 @@ export component SettingsWindow inherits Window {
                     Rectangle { border-radius: 10px; background: p.panel; border-color: p.border; border-width: 1px; horizontal-stretch: 1;
                         if selected < 0 : Text { text: @tr("Select a widget"); color: p.muted; horizontal-alignment: center; vertical-alignment: center; }
                         if selected >= 0 : ScrollView { p: root.p; content-width: self.width; content-height: form.preferred-height;
+                            property <string> widget-id: root.selected-id;
+                            changed widget-id => { self.content-y = 0px; }
                             form := VerticalLayout { padding: 13px; padding-right: 13px + parent.vertical-scrollbar-inset; spacing: 6px;
                                 HorizontalLayout { height: 35px; SectionTitle { p: root.p; text: @tr("Parameters"); horizontal-stretch: 1; } Action { p: root.p; label: @tr("Remove"); clicked => { root.remove(); } } }
                                 Caption { p: root.p; text: @tr("Name"); }

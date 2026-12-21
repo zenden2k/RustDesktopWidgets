@@ -11,7 +11,7 @@ use crate::{
     widgets::{self, WidgetInstance, model},
 };
 use anyhow::Result;
-use slint::{ComponentHandle, SharedString};
+use slint::{ComponentHandle, Model, SharedString, VecModel};
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 pub struct App {
@@ -19,6 +19,7 @@ pub struct App {
     system_theme: SystemTheme,
     store: ConfigStore,
     settings: SettingsWindow,
+    widget_rows: Rc<VecModel<WidgetListItem>>,
     log_window: LogWindow,
     tray: Tray,
     monitor: Monitor,
@@ -41,6 +42,8 @@ impl App {
         let system_theme = platform::system_theme().unwrap_or_default();
         let migrated_theme = config.migrate_theme(system_theme);
         let settings = SettingsWindow::new()?;
+        let widget_rows = Rc::new(VecModel::default());
+        settings.set_widgets(widget_rows.clone().into());
         slint::select_bundled_translation(config.language.locale())?;
         let log_window = LogWindow::new()?;
         let font = platform::default_font_family();
@@ -57,6 +60,7 @@ impl App {
             system_theme,
             store,
             settings,
+            widget_rows,
             log_window,
             tray,
             monitor: Monitor::start(),
@@ -367,9 +371,11 @@ impl App {
                 }
             })
             .collect();
-        self.settings.set_widgets(model(rows));
+        sync_widget_rows(&self.widget_rows, rows);
         self.settings
             .set_selected(self.selected.map_or(-1, |i| i as i32));
+        self.settings
+            .set_selected_id(self.selected_id().to_string().into());
         if let Some(w) = self.selected.and_then(|i| c.widgets.get(i)) {
             let kind = &w.kind;
             let p = kind.placement();
@@ -580,5 +586,81 @@ impl App {
                 }
             }
         }
+    }
+}
+
+fn sync_widget_rows(model: &VecModel<WidgetListItem>, rows: Vec<WidgetListItem>) {
+    if model.row_count() != rows.len() {
+        model.set_vec(rows);
+        return;
+    }
+    // Keep existing list elements alive so their property animations can run.
+    for (index, row) in rows.into_iter().enumerate() {
+        if model.row_data(index).as_ref() != Some(&row) {
+            model.set_row_data(index, row);
+        }
+    }
+}
+
+#[cfg(all(test, debug_assertions))]
+mod tests {
+    use super::*;
+    use i_slint_backend_testing::{ElementHandle, mock_elapsed_time};
+    use slint::{LogicalSize, platform::PointerEventButton};
+    use std::time::Duration;
+
+    #[test]
+    fn widget_list_switch_animates_when_updated() {
+        i_slint_backend_testing::init_no_event_loop();
+        let settings = SettingsWindow::new().unwrap();
+        slint::select_bundled_translation("en").unwrap();
+        settings.set_p(theme::palette(Theme::Light));
+        let model = Rc::new(VecModel::default());
+        settings.set_widgets(model.clone().into());
+        sync_widget_rows(
+            &model,
+            vec![WidgetListItem {
+                name: "Widget".into(),
+                detail: "Details".into(),
+                enabled: false,
+            }],
+        );
+        settings.window().set_size(LogicalSize::new(920.0, 620.0));
+        settings.show().unwrap();
+        ElementHandle::find_by_element_type_name(&settings, "Action")
+            .find(|element| {
+                element
+                    .accessible_label()
+                    .is_some_and(|label| label == "Widgets")
+            })
+            .unwrap()
+            .mock_single_click(PointerEventButton::Left);
+        mock_elapsed_time(Duration::from_millis(150));
+
+        let rows = model.clone();
+        settings.on_toggle_widget(move |index, enabled| {
+            let mut row = rows.row_data(index as usize).unwrap();
+            row.enabled = enabled;
+            sync_widget_rows(&rows, vec![row]);
+        });
+        let thumb = ElementHandle::find_by_element_id(&settings, "Switch::thumb")
+            .next()
+            .unwrap();
+        let unchecked_x = thumb.absolute_position().x;
+        thumb.mock_single_click(PointerEventButton::Left);
+        mock_elapsed_time(Duration::from_millis(60));
+        assert!(model.row_data(0).unwrap().enabled);
+        let halfway_x = thumb.absolute_position().x;
+        assert!(halfway_x > unchecked_x && halfway_x < unchecked_x + 20.0);
+        mock_elapsed_time(Duration::from_millis(120));
+        assert_eq!(thumb.absolute_position().x, unchecked_x + 20.0);
+
+        thumb.mock_single_click(PointerEventButton::Left);
+        mock_elapsed_time(Duration::from_millis(60));
+        assert!(!model.row_data(0).unwrap().enabled);
+        let halfway_x = thumb.absolute_position().x;
+        assert!(halfway_x > unchecked_x && halfway_x < unchecked_x + 20.0);
+        mock_elapsed_time(Duration::from_millis(120));
+        assert_eq!(thumb.absolute_position().x, unchecked_x);
     }
 }
